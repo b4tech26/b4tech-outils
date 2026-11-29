@@ -26,7 +26,10 @@ Windows peut afficher « Windows a protégé votre ordinateur » : cliquez sur *
 - Ouvre la page de pilotes du fabricant (Dell, HP, Lenovo, ASUS, Acer, MSI…).
 - Sauvegarde les pilotes avant un formatage, et les restaure après.
 
-## Onglet « Diagnostic » (avant de vendre un PC d'occasion)
+## B4TECH Diagnostic (programme à part, avant de vendre un PC d'occasion)
+
+👉 **[B4TECH-Diagnostic.exe](https://github.com/b4tech26/b4tech-outils/releases/download/v1.0/B4TECH-Diagnostic.exe)** · tests dans le navigateur : [b4tech-cours.com/diagnostic](https://b4tech-cours.com/diagnostic)
+
 
 - Tests automatiques : processeur (vitesse de calcul), RAM (barrettes, test mémoire Windows), disques (santé, usure, heures d'utilisation), batterie (usure, cycles, autonomie), Wi-Fi et Bluetooth, Internet, carte graphique, Windows (activation, Secure Boot, TPM).
 - Tests guidés : écran en plein écran (pixels morts), clavier AZERTY (chaque touche s'allume), ports USB (la clé est détectée dans chaque port).

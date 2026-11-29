@@ -5,6 +5,8 @@ $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 [System.Windows.Forms.Application]::EnableVisualStyles()
 $Version = '1.0'
+$Mode = '@@MODE@@'; if ($Mode -like '@@*') { $Mode = 'outils' }   # « outils » (Logiciels + Pilotes) ou « diag » (B4TECH Diagnostic)
+$Produit = $(if ($Mode -eq 'diag') { 'B4TECH Diagnostic' } else { 'B4TECH Outils' })
 
 # Catégorie | Nom | identifiant winget | source | préréglages (E = Essentiels, T = Technicien) | clé du site
 @@LISTE@@ -split "`r?`n" | Where-Object { $_ } | ForEach-Object {
@@ -36,7 +38,7 @@ function Initiales([string]$nom) {
 
 # ---------- Fenêtre et en-tête dégradé ----------
 $f = New-Object Windows.Forms.Form
-$f.Text = "B4TECH Outils $Version"; $f.Size = New-Object Drawing.Size(1120, 800); $f.StartPosition = 'CenterScreen'
+$f.Text = "$Produit $Version"; $f.Size = New-Object Drawing.Size(1120, 800); $f.StartPosition = 'CenterScreen'
 $f.BackColor = $Fond; $f.Font = New-Object Drawing.Font('Segoe UI', 10); $f.MinimumSize = New-Object Drawing.Size(940, 660)
 try { $f.Icon = [Drawing.Icon]::ExtractAssociatedIcon([Diagnostics.Process]::GetCurrentProcess().MainModule.FileName) } catch {}
 $haut = New-Object Windows.Forms.Panel; $haut.Dock = 'Top'; $haut.Height = 96; Lisse $haut
@@ -50,11 +52,11 @@ $haut.add_Paint({ param($s, $e)
   $g.FillEllipse((New-Object Drawing.SolidBrush([Drawing.Color]::FromArgb(28, 255, 255, 255))), ($s.Width - 260), -120, 300, 300)
   $g.FillPath([Drawing.Brushes]::White, (Arrondi (New-Object Drawing.RectangleF(20, 13, 70, 70)) 16))
   if ($logoImg) { $g.DrawImage($logoImg, 25, 18, 60, 60) }
-  $g.DrawString('B4TECH Outils', (New-Object Drawing.Font('Segoe UI', 20, [Drawing.FontStyle]::Bold)), [Drawing.Brushes]::White, 104, 14)
-  $g.DrawString('Logiciels gratuits et pilotes officiels, en quelques clics', (New-Object Drawing.Font('Segoe UI', 10.5)), (New-Object Drawing.SolidBrush($Jaune)), 107, 54)
+  $g.DrawString($Produit, (New-Object Drawing.Font('Segoe UI', 20, [Drawing.FontStyle]::Bold)), [Drawing.Brushes]::White, 104, 14)
+  $g.DrawString($(if ($Mode -eq 'diag') { "Test complet d'un ordinateur d'occasion avant la vente" } else { 'Logiciels gratuits et pilotes officiels, en quelques clics' }), (New-Object Drawing.Font('Segoe UI', 10.5)), (New-Object Drawing.SolidBrush($Jaune)), 107, 54)
   # Onglets en pastilles, à droite
   $script:pastilles = @(); $x = $s.Width - 24; $fo = New-Object Drawing.Font('Segoe UI Semibold', 11)
-  foreach ($k in 2, 1, 0) {
+  foreach ($k in $(if ($Mode -eq 'diag') { @() } else { 1, 0 })) {
     $t = @('Logiciels', 'Pilotes', 'Diagnostic')[$k]; $w = [int]$g.MeasureString($t, $fo).Width + 36; $x -= $w
     $r = New-Object Drawing.RectangleF($x, 28, $w, 40); $script:pastilles += , @($k, $r)
     if ($script:onglet -eq $k) { $g.FillPath((New-Object Drawing.SolidBrush($Jaune)), (Arrondi $r 20)); $c = $Marine }
@@ -466,7 +468,7 @@ function Calculer {
   foreach ($c in $script:cartes.Values) { switch ($c.Etat) { 'ok' { $pts += 10; $max += 10 } 'attention' { $pts += 5; $max += 10 } 'echec' { $max += 10 } } }
   if (-not $max) { return }
   $script:note = [int][Math]::Round(100 * $pts / $max)
-  $script:verdict = $(if ($script:note -ge 90) { 'Excellent état' } elseif ($script:note -ge 75) { 'Très bon état' } elseif ($script:note -ge 60) { 'Bon état' } elseif ($script:note -ge 40) { 'État moyen' } else { 'À réparer avant la vente' })
+  $script:verdict = $(if ($script:note -ge 90) { 'Excellent état' } elseif ($script:note -ge 75) { 'Très bon état' } elseif ($script:note -ge 60) { 'Bon état' } elseif ($script:note -ge 40) { 'État moyen' } else { 'À remettre en état avant la vente' })
   $nt = @($script:cartes.Values | Where-Object { $_.Etat -eq 'attente' }).Count
   if ($nt) { $script:verdict += "  ·  $nt test(s) à faire" }
   $dHaut.Invalidate(); $bRap.Enabled = $true }
@@ -691,7 +693,7 @@ header{display:flex;align-items:center;gap:20px;border-bottom:3px solid #ffc72c;
 table{width:100%;border-collapse:collapse}th,td{text-align:left;vertical-align:top;padding:10px 8px;border-top:1px solid #e3e8f2}th{width:170px}.e{display:inline-block;color:#fff;border-radius:6px;padding:1px 8px;font-size:13px;white-space:nowrap}
 footer{margin-top:24px;color:#5a6488;font-size:13px}@media print{body{background:#fff}main{margin:0;padding:0}}</style></head><body><main>
 <header>$logo<div><h1>Rapport de diagnostic</h1><p class="s">Chaque ordinateur d'occasion passe une série de tests techniques avant sa mise en vente : état, performances et bon fonctionnement.</p></div></header>
-<p><b>$(& $H "$($cs.Manufacturer) $Modele")</b> · n° de série $(& $H $Serie) · $(& $H $os.Caption)<br>Diagnostic du $((Get-Date $script:dateDiag).ToString('dd/MM/yyyy à HH:mm')) avec B4TECH Outils $Version</p>
+<p><b>$(& $H "$($cs.Manufacturer) $Modele")</b> · n° de série $(& $H $Serie) · $(& $H $os.Caption)<br>Diagnostic du $((Get-Date $script:dateDiag).ToString('dd/MM/yyyy à HH:mm')) avec $Produit $Version</p>
 <div class="n"><div class="r">$($script:note)</div><div><div class="v">$(& $H $script:verdict)</div><div class="s">Note sur 100 (bon état = 10 points, à surveiller = 5, problème = 0 ; les tests non faits ne comptent pas)</div></div></div>
 <table>$($lignes -join "`n")</table>
 <footer>B4TECH · b4tech-cours.com · Rapport établi automatiquement ; les tests de l'écran, du clavier et des ports USB sont confirmés par le technicien.</footer></main></body></html>
@@ -708,7 +710,7 @@ if ($Code) { $champCode.Text = $Code; [void](AppliquerCode $Code) }
 if ($Verifier) {
   "Logiciels : $(@(Feuilles).Count) ; cochés par le code : $(@(Feuilles | Where-Object Checked).Count) ; PC : $($cs.Manufacturer) $Modele $Serie"
   if ($Capture) { $f.TopMost = $true }
-  $f.Add_Shown({ if ($Capture) { foreach ($i in 0, 1, 2) { Montrer $i; [Windows.Forms.Application]::DoEvents(); [Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 300; [Windows.Forms.Application]::DoEvents(); $bm = New-Object Drawing.Bitmap($f.Width, $f.Height); [Drawing.Graphics]::FromImage($bm).CopyFromScreen($f.Location, [Drawing.Point]::Empty, $f.Size); $bm.Save(($Capture -replace '\.png$', "-$i.png")) }
+  $f.Add_Shown({ if ($Capture) { foreach ($i in $(if ($Mode -eq 'diag') { ,2 } else { 0, 1 })) { Montrer $i; [Windows.Forms.Application]::DoEvents(); [Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 300; [Windows.Forms.Application]::DoEvents(); $bm = New-Object Drawing.Bitmap($f.Width, $f.Height); [Drawing.Graphics]::FromImage($bm).CopyFromScreen($f.Location, [Drawing.Point]::Empty, $f.Size); $bm.Save(($Capture -replace '\.png$', "-$i.png")) }
     # Démonstration de l'avancement (rien n'est installé)
     try {
     Montrer 0; $script:lignes.Clear(); $demo = @(Feuilles | Select-Object -First 5 | ForEach-Object Tag); for ($i = 0; $i -lt $demo.Count; $i++) { [void]$script:lignes.Add((NouvelleLigne $demo[$i] $i)) }
@@ -718,4 +720,5 @@ if ($Verifier) {
     $t = Get-Date; while (((Get-Date) - $t).TotalSeconds -lt 2) { [Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 30 }
     [Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 300; [Windows.Forms.Application]::DoEvents(); $bm = New-Object Drawing.Bitmap($f.Width, $f.Height); [Drawing.Graphics]::FromImage($bm).CopyFromScreen($f.Location, [Drawing.Point]::Empty, $f.Size); $bm.Save(($Capture -replace '\.png$', '-demo.png')); $anim.Stop() } catch { "ERREUR démo : $_ ligne $($_.InvocationInfo.ScriptLineNumber)" | Out-File ($Capture -replace '\.png$', '.err') } }; $f.Close() })
 }
+if ($Mode -eq 'diag') { Montrer 2 }
 [void]$f.ShowDialog()
