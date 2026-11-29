@@ -1,4 +1,4 @@
-# B4TECH Outils : onglet « Logiciels » (installation par winget) et onglet « Pilotes » (Windows Update, fabricant, sauvegarde).
+﻿# B4TECH Outils : onglet « Logiciels » (installation par winget) et onglet « Pilotes » (Windows Update, fabricant, sauvegarde).
 # Ce fichier est embarqué dans « B4TECH Outils.exe » (voir construire.sh). Il marche aussi seul : powershell -File B4TECH-Outils.ps1
 param([switch]$Verifier, [string]$Capture, [string]$Code)
 $ErrorActionPreference = 'Stop'
@@ -89,23 +89,121 @@ function Winget([string[]]$arguments) {
   while (-not $p.HasExited) { [Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 150 }
   $p.ExitCode }
 function OccupeL($oui) { foreach ($b in @($bE, $bT, $bA, $bI, $bU, $bCode)) { $b.Enabled = -not $oui }; $arbre.Enabled = -not $oui; $f.UseWaitCursor = $oui }
+# ---------- Avancement animé de l'installation : une ligne par logiciel, pourcentage, roue qui tourne ----------
+$Piste = [Drawing.Color]::FromArgb(221, 227, 242); $Vert = [Drawing.Color]::FromArgb(19, 160, 95); $Bleu = [Drawing.Color]::FromArgb(36, 70, 238)
+$pro = New-Object Windows.Forms.Panel; $pro.Dock = 'Fill'; $pro.BackColor = $Fond; $pro.Visible = $false
+$proListe = New-Object Windows.Forms.Panel; $proListe.Dock = 'Fill'; $proListe.AutoScroll = $true; $proListe.BackColor = $Fond
+$proHaut = New-Object Windows.Forms.Panel; $proHaut.Dock = 'Top'; $proHaut.Height = 104; $proHaut.BackColor = $Blanc
+$proTitre = New-Object Windows.Forms.Label; $proTitre.Font = New-Object Drawing.Font('Segoe UI', 14, [Drawing.FontStyle]::Bold); $proTitre.ForeColor = $Marine; $proTitre.AutoSize = $true; $proTitre.Location = New-Object Drawing.Point(18, 12)
+$proTotal = New-Object Windows.Forms.Label; $proTotal.AutoSize = $true; $proTotal.Location = New-Object Drawing.Point(20, 46); $proTotal.ForeColor = $Marine
+$proPiste = New-Object Windows.Forms.Panel; $proPiste.Location = New-Object Drawing.Point(20, 74); $proPiste.Height = 14; $proPiste.BackColor = $Piste; $proPiste.Anchor = 'Top,Left,Right'
+$proPlein = New-Object Windows.Forms.Panel; $proPlein.Dock = 'Left'; $proPlein.Width = 0; $proPlein.BackColor = $Jaune; $proPiste.Controls.Add($proPlein)
+$bRetour = New-Object Windows.Forms.Button; $bRetour.Text = 'Retour à la liste'; $bRetour.Size = New-Object Drawing.Size(170, 36); $bRetour.Anchor = 'Top,Right'
+$bRetour.FlatStyle = 'Flat'; $bRetour.FlatAppearance.BorderSize = 0; $bRetour.BackColor = $Marine; $bRetour.ForeColor = $Blanc; $bRetour.Font = $Gras; $bRetour.Visible = $false
+$proHaut.Controls.AddRange(@($proTitre, $proTotal, $proPiste, $bRetour))
+$pro.Controls.Add($proListe); $pro.Controls.Add($proHaut)
+function Largeurs {
+  $proPiste.Width = [Math]::Max(100, $proHaut.ClientSize.Width - 40); $bRetour.Location = New-Object Drawing.Point(($proHaut.ClientSize.Width - 190), 12)
+  $w = [Math]::Max(300, $proListe.ClientSize.Width - 36 - [Windows.Forms.SystemInformation]::VerticalScrollBarWidth)
+  foreach ($r in $proListe.Controls) { $r.Width = $w } }
+$pro.add_Resize({ Largeurs }); $proListe.add_Resize({ Largeurs })
+$bRetour.add_Click({ $pro.Visible = $false; $arbre.Visible = $true })
+$script:lignes = New-Object Collections.ArrayList; $script:tour = 0; $Roue = '◐', '◓', '◑', '◒'
+
+function NouvelleLigne($l, $i) {
+  $w = [Math]::Max(300, $proListe.ClientSize.Width - 36)
+  $r = New-Object Windows.Forms.Panel; $r.BackColor = $Blanc; $r.Location = New-Object Drawing.Point(18, (14 + $i * 64)); $r.Size = New-Object Drawing.Size($w, 54); $r.Anchor = 'Top,Left,Right'
+  $ic = New-Object Windows.Forms.Label; $ic.Text = '○'; $ic.Font = New-Object Drawing.Font('Segoe UI Symbol', 15); $ic.ForeColor = [Drawing.Color]::Silver; $ic.Location = New-Object Drawing.Point(10, 10); $ic.Size = New-Object Drawing.Size(32, 32)
+  $nm = New-Object Windows.Forms.Label; $nm.Text = $l.Nom; $nm.Font = $Gras; $nm.ForeColor = $Marine; $nm.AutoSize = $true; $nm.Location = New-Object Drawing.Point(48, 7)
+  $st = New-Object Windows.Forms.Label; $st.Text = 'En attente'; $st.ForeColor = [Drawing.Color]::Gray; $st.TextAlign = 'MiddleRight'; $st.Size = New-Object Drawing.Size(260, 22); $st.Location = New-Object Drawing.Point(($w - 276), 7); $st.Anchor = 'Top,Right'
+  $tr = New-Object Windows.Forms.Panel; $tr.BackColor = $Piste; $tr.Location = New-Object Drawing.Point(48, 34); $tr.Size = New-Object Drawing.Size(($w - 64), 8); $tr.Anchor = 'Top,Left,Right'
+  $pl = New-Object Windows.Forms.Panel; $pl.Dock = 'Left'; $pl.Width = 0; $pl.BackColor = $Jaune; $tr.Controls.Add($pl)
+  $r.Controls.AddRange(@($st, $nm, $ic, $tr)); $proListe.Controls.Add($r)
+  @{ Ic = $ic; St = $st; Tr = $tr; Pl = $pl; Cible = 0.0; Vu = 0.0; Phase = 'En attente'; Etat = 'attente' } }
+
+# Chaque image : les barres glissent vers leur cible, la roue tourne, la barre générale suit.
+$anim = New-Object Windows.Forms.Timer; $anim.Interval = 90
+$anim.add_Tick({
+  $script:tour++; $somme = 0.0
+  foreach ($x in $script:lignes) {
+    if ($x.Vu -lt $x.Cible) { $x.Vu = [Math]::Min($x.Cible, $x.Vu + [Math]::Max(0.4, ($x.Cible - $x.Vu) * 0.18)) }
+    $x.Pl.Width = [int]($x.Tr.ClientSize.Width * $x.Vu / 100)
+    if ($x.Etat -eq 'cours') { $x.Ic.Text = $Roue[$script:tour % 4]; $x.Ic.ForeColor = $Bleu; $x.St.Text = '{0} · {1} %' -f $x.Phase, [int]$x.Vu }
+    $somme += $x.Vu }
+  if ($script:lignes.Count) {
+    $g = $somme / $script:lignes.Count; $proPlein.Width = [int]($proPiste.ClientSize.Width * $g / 100)
+    $fini = @($script:lignes | Where-Object { $_.Etat -in 'ok', 'deja', 'echec' }).Count
+    $proTotal.Text = '{0} sur {1} logiciel(s) terminé(s)   ·   {2} %' -f $fini, $script:lignes.Count, [int]$g } })
+
+function Finir($x, $etat) {
+  $x.Etat = $etat; $x.Cible = 100; $x.Vu = 100; $x.Pl.Width = $x.Tr.ClientSize.Width
+  switch ($etat) {
+    'ok'    { $x.Ic.Text = '✔'; $x.Ic.ForeColor = $Vert; $x.Pl.BackColor = $Vert; $x.St.Text = 'Installé · 100 %'; $x.St.ForeColor = $Vert }
+    'deja'  { $x.Ic.Text = '✔'; $x.Ic.ForeColor = $Bleu; $x.Pl.BackColor = $Bleu; $x.St.Text = 'Déjà installé'; $x.St.ForeColor = $Bleu }
+    'echec' { $x.Ic.Text = '✖'; $x.Ic.ForeColor = $Rouge; $x.Pl.BackColor = $Rouge; $x.St.Text = 'Échec'; $x.St.ForeColor = $Rouge } } }
+
+# Taille du fichier d'installation (en tâche de fond) : adresse lue dans « winget show » (ligne avant l'empreinte SHA256), puis requête HEAD.
+$TailleJob = {
+  param($id, $src)
+  if ($src -ne 'winget') { return [int64]0 }
+  $t = @(winget show --id $id --exact --source winget --accept-source-agreements --disable-interactivity 2>$null)
+  for ($k = 1; $k -lt $t.Count; $k++) {
+    if ($t[$k] -match '\b[0-9A-Fa-f]{64}\b' -and $t[$k - 1] -match '(https?://\S+)') {
+      try { return [int64](Invoke-WebRequest $Matches[1] -Method Head -UseBasicParsing -TimeoutSec 15).Headers['Content-Length'] } catch { return [int64]0 } } }
+  [int64]0 }
+
+# Octets reçus par les cartes réseau : la différence pendant l'installation donne l'avancement du téléchargement.
+function Recu { $t = [int64]0; foreach ($n in [Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces()) { if ($n.OperationalStatus -eq 'Up' -and $n.NetworkInterfaceType -ne 'Loopback') { try { $t += $n.GetIPStatistics().BytesReceived } catch {} } }; $t }
+function InstallerUn($l, $x) {
+  $x.Etat = 'cours'; $x.Phase = 'Préparation'; $x.Cible = 3; $x.St.ForeColor = $Marine
+  $t0 = Get-Date; $r0 = Recu; $total = $null; $vieux = [int64]0; $actif = $t0; $dl = $false; $dlFin = $null
+  $job = Start-Job -ScriptBlock $TailleJob -ArgumentList $l.Id, $l.Source
+  $p = Start-Process winget -ArgumentList @('install', '--id', $l.Id, '--exact', '--source', $l.Source, '--silent', '--accept-package-agreements', '--accept-source-agreements', '--disable-interactivity') -WindowStyle Hidden -PassThru
+  $n = 0
+  while (-not $p.HasExited) {
+    [Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 60; $n++
+    if ($n % 6) { continue }   # mesure toutes les ~0,4 s ; l'animation reste fluide
+    if ($null -eq $total -and $job.State -ne 'Running') { $total = [int64](@(Receive-Job $job -ErrorAction SilentlyContinue) | Select-Object -Last 1) }
+    $recu = (Recu) - $r0; $maintenant = Get-Date
+    if ($recu - $vieux -gt 150KB) { $actif = $maintenant; if ($recu -gt 1MB) { $dl = $true } }
+    $vieux = $recu
+    if ($dl -and -not $dlFin) {
+      $mo = '{0:N0} Mo' -f ($recu / 1MB)
+      if ($total -gt 0) { $mo = '{0:N0} / {1:N0} Mo' -f ([Math]::Min($recu, $total) / 1MB), ($total / 1MB) }
+      $x.Phase = "Téléchargement $mo"
+      if ($total -gt 0) { $x.Cible = [Math]::Max($x.Cible, 3 + 67 * [Math]::Min(1, $recu / $total)) } else { $x.Cible = [Math]::Max($x.Cible, 3 + 62 * (1 - [Math]::Exp(-$recu / 150MB))) }
+      if (($total -gt 0 -and $recu -ge $total * 0.98) -or ($maintenant - $actif).TotalSeconds -gt 3) { $dlFin = $maintenant } }
+    if ($dlFin) { $x.Phase = 'Installation'; $x.Cible = [Math]::Max($x.Cible, 70 + 29 * (1 - [Math]::Exp(-($maintenant - $dlFin).TotalSeconds / 20))) }
+    elseif (-not $dl -and ($maintenant - $t0).TotalSeconds -gt 8) { $x.Phase = 'Installation'; $x.Cible = [Math]::Max($x.Cible, 95 * (1 - [Math]::Exp(-(($maintenant - $t0).TotalSeconds - 8) / 45))) } }
+  Remove-Job $job -Force -ErrorAction SilentlyContinue
+  $p.ExitCode }
+
 $bI.add_Click({
   if (-not (Get-Command winget -ErrorAction SilentlyContinue)) { [Windows.Forms.MessageBox]::Show("winget est absent. Installez « App Installer » depuis le Microsoft Store, puis relancez.", 'B4TECH Outils') | Out-Null; return }
   $choix = @(Feuilles | Where-Object Checked | ForEach-Object Tag)
   if (-not $choix.Count) { [Windows.Forms.MessageBox]::Show('Cochez au moins un logiciel.', 'B4TECH Outils') | Out-Null; return }
   OccupeL $true; $jL.Clear(); $barre.Maximum = $choix.Count; $barre.Value = 0; $ok = 0; $deja = 0; $err = @()
-  foreach ($l in $choix) {
+  $proListe.Controls.Clear(); $script:lignes.Clear()
+  for ($i = 0; $i -lt $choix.Count; $i++) { [void]$script:lignes.Add((NouvelleLigne $choix[$i] $i)) }
+  $proTitre.Text = 'Installation en cours…'; $bRetour.Visible = $false; $arbre.Visible = $false; $pro.Visible = $true; Largeurs; $anim.Start()
+  for ($i = 0; $i -lt $choix.Count; $i++) {
+    $l = $choix[$i]; $x = $script:lignes[$i]
+    $proListe.ScrollControlIntoView($proListe.Controls[$i])
     Ecrire $jL "→ $($l.Nom)…"
-    $code2 = Winget @('install', '--id', $l.Id, '--exact', '--source', $l.Source, '--silent', '--accept-package-agreements', '--accept-source-agreements', '--disable-interactivity')
-    if ($code2 -eq 0) { Ecrire $jL '   installé'; $ok++ }
-    elseif ($code2 -in -1978335189, -1978335135) { Ecrire $jL '   déjà installé'; $deja++ }
-    else { Ecrire $jL ('   échec (code 0x{0:X8})' -f $code2); $err += $l.Nom }
+    $code2 = InstallerUn $l $x
+    if ($code2 -eq 0) { Finir $x 'ok'; Ecrire $jL '   installé'; $ok++ }
+    elseif ($code2 -in -1978335189, -1978335135) { Finir $x 'deja'; Ecrire $jL '   déjà installé'; $deja++ }
+    else { Finir $x 'echec'; Ecrire $jL ('   échec (code 0x{0:X8})' -f $code2); $err += $l.Nom }
     $barre.Value++
   }
+  for ($k = 0; $k -lt 8; $k++) { [Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 90 }
+  $anim.Stop(); $proPlein.Width = $proPiste.ClientSize.Width
+  $proTotal.Text = '{0} installé(s), {1} déjà présent(s), {2} échec(s)   ·   100 %' -f $ok, $deja, $err.Count
+  $proTitre.Text = $(if ($err) { 'Terminé, avec des erreurs' } else { 'Terminé !' }); $bRetour.Visible = $true
   Ecrire $jL ''; Ecrire $jL "Terminé : $ok installé(s), $deja déjà présent(s), $($err.Count) échec(s)."
   if ($err) { Ecrire $jL ('À refaire : ' + ($err -join ', ')) }
-  OccupeL $false
-  [Windows.Forms.MessageBox]::Show("$ok installé(s), $deja déjà présent(s), $($err.Count) échec(s).", 'B4TECH Outils') | Out-Null })
+  OccupeL $false })
+$pL.Controls.Add($pro); $pro.BringToFront()
 $bU.add_Click({
   OccupeL $true; $jL.Clear(); Ecrire $jL 'Mise à jour de tous les logiciels connus de winget…'; $barre.Style = 'Marquee'
   $c3 = Winget @('upgrade', '--all', '--silent', '--include-unknown', '--accept-package-agreements', '--accept-source-agreements', '--disable-interactivity')
@@ -214,6 +312,14 @@ if ($pageFab) { Ecrire $jP "Fabricant détecté : $($cs.Manufacturer)" } else { 
 if ($Code) { $champCode.Text = $Code; [void](AppliquerCode $Code) }
 if ($Verifier) {
   "Logiciels : $(@(Feuilles).Count) ; cochés par le code : $(@(Feuilles | Where-Object Checked).Count) ; PC : $($cs.Manufacturer) $Modele $Serie"
-  $f.Add_Shown({ if ($Capture) { foreach ($i in 0, 1) { $onglets.SelectedIndex = $i; [Windows.Forms.Application]::DoEvents(); $bm = New-Object Drawing.Bitmap($f.Width, $f.Height); $f.DrawToBitmap($bm, (New-Object Drawing.Rectangle(0, 0, $f.Width, $f.Height))); $bm.Save(($Capture -replace '\.png$', "-$i.png")) } }; $f.Close() })
+  $f.Add_Shown({ if ($Capture) { foreach ($i in 0, 1) { $onglets.SelectedIndex = $i; [Windows.Forms.Application]::DoEvents(); $bm = New-Object Drawing.Bitmap($f.Width, $f.Height); $f.DrawToBitmap($bm, (New-Object Drawing.Rectangle(0, 0, $f.Width, $f.Height))); $bm.Save(($Capture -replace '\.png$', "-$i.png")) }
+    # Démonstration de l'avancement (rien n'est installé)
+    try {
+    $onglets.SelectedIndex = 0; $script:lignes.Clear(); $demo = @(Feuilles | Select-Object -First 5 | ForEach-Object Tag); for ($i = 0; $i -lt $demo.Count; $i++) { [void]$script:lignes.Add((NouvelleLigne $demo[$i] $i)) }
+    Finir $script:lignes[0] 'ok'; Finir $script:lignes[1] 'deja'
+    $script:lignes[2].Etat = 'cours'; $script:lignes[2].Phase = 'Téléchargement 48,2 Mo'; $script:lignes[2].Cible = 46
+    $proTitre.Text = 'Installation en cours…'; $arbre.Visible = $false; $pro.Visible = $true; Largeurs; $anim.Start()
+    $t = Get-Date; while (((Get-Date) - $t).TotalSeconds -lt 2) { [Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 30 }
+    $bm = New-Object Drawing.Bitmap($f.Width, $f.Height); $f.DrawToBitmap($bm, (New-Object Drawing.Rectangle(0, 0, $f.Width, $f.Height))); $bm.Save(($Capture -replace '\.png$', '-2.png')); $anim.Stop() } catch { "ERREUR démo : $_ ligne $($_.InvocationInfo.ScriptLineNumber)" | Out-File ($Capture -replace '\.png$', '.err') } }; $f.Close() })
 }
 [void]$f.ShowDialog()
