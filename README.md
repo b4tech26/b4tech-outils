@@ -26,6 +26,12 @@ Windows peut afficher « Windows a protégé votre ordinateur » : cliquez sur *
 - Ouvre la page de pilotes du fabricant (Dell, HP, Lenovo, ASUS, Acer, MSI…).
 - Sauvegarde les pilotes avant un formatage, et les restaure après.
 
+## Onglet « Diagnostic » (avant de vendre un PC d'occasion)
+
+- Tests automatiques : processeur (vitesse de calcul), RAM (barrettes, test mémoire Windows), disques (santé, usure, heures d'utilisation), batterie (usure, cycles, autonomie), Wi-Fi et Bluetooth, Internet, carte graphique, Windows (activation, Secure Boot, TPM).
+- Tests guidés : écran en plein écran (pixels morts), clavier AZERTY (chaque touche s'allume), ports USB (la clé est détectée dans chaque port).
+- **Note sur 100** et **rapport** à imprimer ou à donner à l'acheteur.
+
 ## Sécurité et code source
 
 Le programme est un petit lanceur C# qui exécute le script PowerShell du dossier [`source`](source). Il ne collecte aucune donnée et n'envoie rien à B4TECH.

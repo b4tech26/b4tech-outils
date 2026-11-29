@@ -54,8 +54,8 @@ $haut.add_Paint({ param($s, $e)
   $g.DrawString('Logiciels gratuits et pilotes officiels, en quelques clics', (New-Object Drawing.Font('Segoe UI', 10.5)), (New-Object Drawing.SolidBrush($Jaune)), 107, 54)
   # Onglets en pastilles, à droite
   $script:pastilles = @(); $x = $s.Width - 24; $fo = New-Object Drawing.Font('Segoe UI Semibold', 11)
-  foreach ($k in 1, 0) {
-    $t = @('Logiciels', 'Pilotes')[$k]; $w = [int]$g.MeasureString($t, $fo).Width + 36; $x -= $w
+  foreach ($k in 2, 1, 0) {
+    $t = @('Logiciels', 'Pilotes', 'Diagnostic')[$k]; $w = [int]$g.MeasureString($t, $fo).Width + 36; $x -= $w
     $r = New-Object Drawing.RectangleF($x, 28, $w, 40); $script:pastilles += , @($k, $r)
     if ($script:onglet -eq $k) { $g.FillPath((New-Object Drawing.SolidBrush($Jaune)), (Arrondi $r 20)); $c = $Marine }
     else { $g.FillPath((New-Object Drawing.SolidBrush([Drawing.Color]::FromArgb(40, 255, 255, 255))), (Arrondi $r 20)); $c = $Blanc }
@@ -69,7 +69,7 @@ $corps = New-Object Windows.Forms.Panel; $corps.Dock = 'Fill'; $corps.BackColor 
 $pL = New-Object Windows.Forms.Panel; $pL.Dock = 'Fill'; $pL.BackColor = $Fond
 $pP = New-Object Windows.Forms.Panel; $pP.Dock = 'Fill'; $pP.BackColor = $Fond; $pP.Visible = $false; $pP.Padding = New-Object Windows.Forms.Padding(16, 14, 0, 14)
 $corps.Controls.Add($pL); $corps.Controls.Add($pP)
-function Montrer($i) { $script:onglet = $i; $pL.Visible = ($i -eq 0); $pP.Visible = ($i -eq 1); $haut.Invalidate(); [Windows.Forms.Application]::DoEvents() }
+function Montrer($i) { $script:onglet = $i; $pL.Visible = ($i -eq 0); $pP.Visible = ($i -eq 1); if ($pD) { $pD.Visible = ($i -eq 2) }; $haut.Invalidate(); [Windows.Forms.Application]::DoEvents() }
 
 function Bouton($parent, $texte, $y, $couleur, $encre) {
   $b = New-Object Windows.Forms.Button; $b.Text = $texte; $b.Size = New-Object Drawing.Size(330, 42); $b.Location = New-Object Drawing.Point(14, $y)
@@ -413,6 +413,292 @@ $bRest.add_Click({
   foreach ($l in @(Attendre $job)) { if ($l) { Ecrire $jP "  $l" } }; OccupeP $false; Ecrire $jP 'Restauration terminée. Redémarrez si Windows le demande.' })
 
 # ---------- Lancement ----------
+# =================== Onglet Diagnostic : test complet d'un PC d'occasion, note sur 100 et rapport ===================
+$Orange = [Drawing.Color]::FromArgb(230, 120, 0); $Vert2 = [Drawing.Color]::FromArgb(19, 160, 95)
+$pD = New-Object Windows.Forms.Panel; $pD.Dock = 'Fill'; $pD.BackColor = $Fond; $pD.Visible = $false
+$corps.Controls.Add($pD)
+$dHaut = New-Object Windows.Forms.Panel; $dHaut.Dock = 'Top'; $dHaut.Height = 150; $dHaut.BackColor = $Blanc; Lisse $dHaut
+$script:note = $null; $script:verdict = 'Pas encore testé'; $script:dateDiag = $null
+$dHaut.add_Paint({ param($s, $e)
+  $g = $e.Graphics; $g.SmoothingMode = 'AntiAlias'; $g.TextRenderingHint = 'ClearTypeGridFit'
+  $r = New-Object Drawing.Rectangle(26, 20, 110, 110)
+  $g.DrawEllipse((New-Object Drawing.Pen($Piste, 12)), $r)
+  if ($null -ne $script:note) {
+    $c = $(if ($script:note -ge 75) { $Vert2 } elseif ($script:note -ge 50) { $Orange } else { $Rouge })
+    $pn = New-Object Drawing.Pen($c, 12); $pn.StartCap = 'Round'; $pn.EndCap = 'Round'
+    $g.DrawArc($pn, $r, -90, [float](3.6 * [Math]::Max(1, $script:note))) }
+  $sf = New-Object Drawing.StringFormat; $sf.Alignment = 'Center'; $sf.LineAlignment = 'Center'
+  $txt = $(if ($null -ne $script:note) { "$($script:note)" } else { '–' })
+  $g.DrawString($txt, (New-Object Drawing.Font('Segoe UI', 26, [Drawing.FontStyle]::Bold)), (New-Object Drawing.SolidBrush($Marine)), (New-Object Drawing.RectangleF(26, 14, 110, 110)), $sf)
+  $g.DrawString('/ 100', (New-Object Drawing.Font('Segoe UI', 9)), (New-Object Drawing.SolidBrush($Gris)), (New-Object Drawing.RectangleF(26, 58, 110, 60)), $sf)
+  $g.DrawString("Diagnostic de l'ordinateur", (New-Object Drawing.Font('Segoe UI', 16, [Drawing.FontStyle]::Bold)), (New-Object Drawing.SolidBrush($Marine)), 160, 22)
+  $g.DrawString("$($cs.Manufacturer) $Modele  ·  n° de série $(if ($Serie) { $Serie } else { 'inconnu' })", (New-Object Drawing.Font('Segoe UI', 10.5)), (New-Object Drawing.SolidBrush($Gris)), 162, 60)
+  $vc = $(if ($null -eq $script:note) { $Gris } elseif ($script:note -ge 75) { $Vert2 } elseif ($script:note -ge 50) { $Orange } else { $Rouge })
+  $g.DrawString($script:verdict, (New-Object Drawing.Font('Segoe UI Semibold', 13)), (New-Object Drawing.SolidBrush($vc)), 160, 88) })
+$bDiag = New-Object Windows.Forms.Button; $bDiag.Text = 'Lancer le diagnostic'; $bDiag.Size = New-Object Drawing.Size(230, 46); $bDiag.FlatStyle = 'Flat'; $bDiag.FlatAppearance.BorderSize = 0; $bDiag.BackColor = $Jaune; $bDiag.ForeColor = $Marine; $bDiag.Font = New-Object Drawing.Font('Segoe UI', 11, [Drawing.FontStyle]::Bold); $bDiag.Cursor = 'Hand'; $bDiag.Anchor = 'Top,Right'; Rond $bDiag 8
+$bRap = New-Object Windows.Forms.Button; $bRap.Text = 'Enregistrer le rapport'; $bRap.Size = New-Object Drawing.Size(230, 46); $bRap.FlatStyle = 'Flat'; $bRap.FlatAppearance.BorderSize = 0; $bRap.BackColor = $Marine; $bRap.ForeColor = $Blanc; $bRap.Font = $Gras; $bRap.Cursor = 'Hand'; $bRap.Anchor = 'Top,Right'; $bRap.Enabled = $false; Rond $bRap 8
+$dHaut.Controls.AddRange(@($bDiag, $bRap))
+$dHaut.add_Resize({ $w = $dHaut.ClientSize.Width; $bDiag.Location = New-Object Drawing.Point(($w - 254), 24); $bRap.Location = New-Object Drawing.Point(($w - 254), 80) })
+$dGrille = New-Object Windows.Forms.FlowLayoutPanel; $dGrille.Dock = 'Fill'; $dGrille.AutoScroll = $true; $dGrille.BackColor = $Fond; $dGrille.Padding = New-Object Windows.Forms.Padding(14, 12, 14, 14); Lisse $dGrille
+$pD.Controls.Add($dGrille); $pD.Controls.Add($dHaut)
+
+# Cartes : une par élément contrôlé
+$script:cartes = [ordered]@{}
+function Carte($k, $titre, $bouton) {
+  $p = New-Object Windows.Forms.Panel; $p.Size = New-Object Drawing.Size(338, 196); $p.Margin = New-Object Windows.Forms.Padding(7); $p.BackColor = $Blanc; Rond $p 12
+  $t = New-Object Windows.Forms.Label; $t.Text = $titre; $t.Font = New-Object Drawing.Font('Segoe UI', 12, [Drawing.FontStyle]::Bold); $t.ForeColor = $Marine; $t.AutoSize = $true; $t.Location = New-Object Drawing.Point(16, 12)
+  $et = New-Object Windows.Forms.Label; $et.Text = '○  À tester'; $et.Font = New-Object Drawing.Font('Segoe UI Semibold', 10); $et.ForeColor = $Gris; $et.AutoSize = $true; $et.Location = New-Object Drawing.Point(17, 42)
+  $de = New-Object Windows.Forms.Label; $de.Font = New-Object Drawing.Font('Segoe UI', 9.5); $de.ForeColor = [Drawing.Color]::FromArgb(60, 70, 100); $de.Location = New-Object Drawing.Point(17, 68); $de.Size = New-Object Drawing.Size(308, $(if ($bouton) { 80 } else { 118 })); $de.AutoEllipsis = $true
+  $p.Controls.AddRange(@($t, $et, $de))
+  $b = $null
+  if ($bouton) { $b = New-Object Windows.Forms.Button; $b.Text = $bouton; $b.Size = New-Object Drawing.Size(150, 32); $b.Location = New-Object Drawing.Point(16, 152); $b.FlatStyle = 'Flat'; $b.FlatAppearance.BorderSize = 0; $b.BackColor = $Fond; $b.ForeColor = $Bleu; $b.Font = New-Object Drawing.Font('Segoe UI Semibold', 9.5); $b.Cursor = 'Hand'; $p.Controls.Add($b); Rond $b 8 }
+  $dGrille.Controls.Add($p)
+  $script:cartes[$k] = @{ Titre = $titre; Etat = 'attente'; Lignes = @(); Et = $et; De = $de; Bouton = $b }
+  $b }
+function Noter($k, $etat, $lignes) {
+  $c = $script:cartes[$k]; $c.Etat = $etat; $c.Lignes = @($lignes)
+  $txt, $col = switch ($etat) {
+    'ok' { '✔  Bon état', $Vert2 } 'attention' { '⚠  À surveiller', $Orange } 'echec' { '✖  Problème', $Rouge }
+    'info' { 'ℹ  Information', $Bleu } 'cours' { '◌  Analyse en cours…', $Bleu } default { '○  À tester', $Gris } }
+  $c.Et.Text = $txt; $c.Et.ForeColor = $col; $c.De.Text = ($c.Lignes -join "`n"); [Windows.Forms.Application]::DoEvents() }
+function Calculer {
+  $pts = 0; $max = 0
+  foreach ($c in $script:cartes.Values) { switch ($c.Etat) { 'ok' { $pts += 10; $max += 10 } 'attention' { $pts += 5; $max += 10 } 'echec' { $max += 10 } } }
+  if (-not $max) { return }
+  $script:note = [int][Math]::Round(100 * $pts / $max)
+  $script:verdict = $(if ($script:note -ge 90) { 'Excellent état' } elseif ($script:note -ge 75) { 'Très bon état' } elseif ($script:note -ge 60) { 'Bon état' } elseif ($script:note -ge 40) { 'État moyen' } else { 'À réparer avant la vente' })
+  $nt = @($script:cartes.Values | Where-Object { $_.Etat -eq 'attente' }).Count
+  if ($nt) { $script:verdict += "  ·  $nt test(s) à faire" }
+  $dHaut.Invalidate(); $bRap.Enabled = $true }
+function Go($o) { if ($o -ge 1TB) { '{0:N1} To' -f ($o / 1TB) } else { '{0:N0} Go' -f ($o / 1GB) } }
+
+[void](Carte 'cpu' 'Processeur (CPU)' $null)
+$bRam = Carte 'ram' 'Mémoire RAM' 'Test approfondi'
+[void](Carte 'disque' 'Disque dur / SSD' $null)
+[void](Carte 'batterie' 'Batterie' $null)
+$bEcran = Carte 'ecran' 'Écran' "Tester l'écran"
+$bClav = Carte 'clavier' 'Clavier' 'Tester le clavier'
+[void](Carte 'reseau' 'Wi-Fi / Bluetooth' $null)
+$bUsb = Carte 'usb' 'Ports USB' 'Tester les ports'
+[void](Carte 'gpu' 'Carte graphique' $null)
+[void](Carte 'windows' "Système d'exploitation" $null)
+
+# ---------- Tests automatiques ----------
+function TestCpu {
+  Noter 'cpu' 'cours' @('Mesure de la vitesse (3 secondes)…')
+  $p = @(Get-CimInstance Win32_Processor)[0]
+  $job = Start-Job { $h = [Security.Cryptography.SHA256]::Create(); $b = New-Object byte[] 1MB; $w = [Diagnostics.Stopwatch]::StartNew(); $n = 0; while ($w.ElapsedMilliseconds -lt 2500) { [void]$h.ComputeHash($b); $n++ }; [int]($n / $w.Elapsed.TotalSeconds) }
+  $v = @(Attendre $job) | Select-Object -Last 1
+  $charge = [int](Get-CimInstance Win32_Processor | Measure-Object LoadPercentage -Average).Average
+  $l = @("$($p.Name.Trim())", "$($p.NumberOfCores) cœurs, $($p.NumberOfLogicalProcessors) threads, $([Math]::Round($p.MaxClockSpeed / 1000, 2)) GHz", "Vitesse de calcul : $v Mo/s (1 cœur)  ·  charge $charge %")
+  Noter 'cpu' $(if ($p.Status -eq 'OK' -or -not $p.Status) { 'ok' } else { 'echec' }) $l }
+function TestRam {
+  Noter 'ram' 'cours' @('Lecture des barrettes…')
+  $m = @(Get-CimInstance Win32_PhysicalMemory); $tot = ($m | Measure-Object Capacity -Sum).Sum
+  $fentes = (Get-CimInstance Win32_PhysicalMemoryArray -ErrorAction SilentlyContinue | Measure-Object MemoryDevices -Sum).Sum
+  $vit = ($m | Measure-Object ConfiguredClockSpeed -Maximum).Maximum
+  $l = @("$(Go $tot) au total, $($m.Count) barrette(s)$(if ($fentes) { " sur $fentes emplacement(s)" })$(if ($vit) { ", $vit MT/s" })")
+  $l += ($m | ForEach-Object { "• $(Go $_.Capacity) $(("$($_.Manufacturer)").Trim()) $(("$($_.PartNumber)").Trim())" } | Select-Object -First 2)
+  $etat = 'ok'
+  $ev = Get-WinEvent -FilterHashtable @{ LogName = 'System'; ProviderName = 'Microsoft-Windows-MemoryDiagnostics-Results' } -MaxEvents 1 -ErrorAction SilentlyContinue
+  if ($ev) { if ($ev.Id -eq 1202) { $etat = 'echec'; $l += "Test mémoire Windows du $($ev.TimeCreated.ToString('dd/MM/yyyy')) : ERREURS" } else { $l += "Test mémoire Windows du $($ev.TimeCreated.ToString('dd/MM/yyyy')) : aucune erreur" } }
+  else { $l += 'Test approfondi jamais fait (bouton ci-dessous, redémarrage).' }
+  if ($tot -lt 4GB -and $etat -eq 'ok') { $etat = 'attention'; $l += 'Moins de 4 Go : trop peu pour Windows 10 ou 11.' }
+  Noter 'ram' $etat $l }
+function TestDisque {
+  Noter 'disque' 'cours' @('Lecture de la santé des disques…')
+  $l = @(); $etat = 'ok'
+  foreach ($d in @(Get-PhysicalDisk -ErrorAction SilentlyContinue)) {
+    $type = $(if ("$($d.MediaType)" -eq 'SSD') { 'SSD' } elseif ("$($d.MediaType)" -eq 'HDD') { 'HDD' } else { 'Disque' }); if ("$($d.BusType)" -eq 'NVMe') { $type = 'SSD NVMe' }
+    $l += "$type $($d.FriendlyName) · $(Go $d.Size) · santé : $(switch ("$($d.HealthStatus)") { 'Healthy' { 'bonne' } 'Warning' { 'à surveiller' } 'Unhealthy' { 'mauvaise' } default { 'inconnue' } })"
+    if ("$($d.HealthStatus)" -eq 'Warning' -and $etat -eq 'ok') { $etat = 'attention' }; if ("$($d.HealthStatus)" -eq 'Unhealthy') { $etat = 'echec' }
+    $r = $d | Get-StorageReliabilityCounter -ErrorAction SilentlyContinue
+    if ($r) { $x = @(); if ($null -ne $r.Wear) { $x += "usure $($r.Wear) %"; if ($r.Wear -ge 80 -and $etat -eq 'ok') { $etat = 'attention' } }
+      if ($r.PowerOnHours) { $x += "$('{0:N0}' -f $r.PowerOnHours) h d'utilisation" }; if ($r.Temperature) { $x += "$($r.Temperature) °C" }
+      if ($r.ReadErrorsUncorrected) { $x += "$($r.ReadErrorsUncorrected) erreur(s) de lecture"; if ($etat -eq 'ok') { $etat = 'attention' } }
+      if ($x) { $l += '   ' + ($x -join ' · ') } } }
+  $c = Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='C:'"; if ($c) { $l += "C: libre $(Go $c.FreeSpace) sur $(Go $c.Size)" }
+  if (-not $l) { $l = @('Aucun disque lu (droits administrateur nécessaires).'); $etat = 'attention' }
+  Noter 'disque' $etat $l }
+function TestBatterie {
+  Noter 'batterie' 'cours' @('Lecture du rapport de batterie…')
+  $b = @(Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue)
+  if (-not $b.Count) { Noter 'batterie' 'info' @('Pas de batterie : ordinateur de bureau.'); return }
+  $f2 = Join-Path $env:TEMP 'b4tech-batterie.xml'; Remove-Item $f2 -ErrorAction SilentlyContinue
+  $job = Start-Job -ArgumentList $f2 { param($f) powercfg /batteryreport /xml /output $f | Out-Null }; [void](Attendre $job)
+  $l = @("Charge actuelle : $($b[0].EstimatedChargeRemaining) %"); $etat = 'ok'
+  try {
+    $x = [xml](Get-Content $f2 -Raw -Encoding UTF8); $bt = @($x.BatteryReport.Batteries.Battery)[0]
+    $sante = [int](100 * [double]$bt.FullChargeCapacity / [double]$bt.DesignCapacity)
+    $l = @("Santé : $sante % ($('{0:N0}' -f [double]$bt.FullChargeCapacity) / $('{0:N0}' -f [double]$bt.DesignCapacity) mWh)") + $l
+    if ($bt.CycleCount) { $l += "$($bt.CycleCount) cycles de charge" }
+    $a = $x.BatteryReport.RuntimeEstimates.FullChargeCapacity.ActiveRuntime
+    if ($a) { $ts = [Xml.XmlConvert]::ToTimeSpan($a); if ($ts.TotalMinutes -gt 0) { $l += "Autonomie estimée : $([int]$ts.TotalHours) h $('{0:D2}' -f $ts.Minutes)" } }
+    $etat = $(if ($sante -ge 80) { 'ok' } elseif ($sante -ge 60) { 'attention' } else { 'echec' })
+    if ($sante -lt 60) { $l += 'Batterie usée : à remplacer.' } }
+  catch { $l += 'Rapport de batterie illisible.'; $etat = 'attention' }
+  Noter 'batterie' $etat $l }
+function TestReseau {
+  Noter 'reseau' 'cours' @('Test du Wi-Fi, du Bluetooth et d''Internet…')
+  $l = @(); $etat = 'ok'
+  $wifi = @(Get-NetAdapter -ErrorAction SilentlyContinue | Where-Object { $_.InterfaceDescription -match 'Wi-?Fi|Wireless|WLAN|802\.11' -or $_.Name -match 'Wi-?Fi|WLAN' })
+  if ($wifi.Count) { $w = $wifi[0]; $ssid = ''; $sig = ''
+    $ni = @(netsh wlan show interfaces 2>$null); $ls = $ni | Where-Object { $_ -match '^\s*SSID\s*:' } | Select-Object -First 1; if ($ls) { $ssid = ($ls -split ':', 2)[1].Trim() }
+    $lg = $ni | Where-Object { $_ -match '^\s*(Signal)\s*:' } | Select-Object -First 1; if ($lg) { $sig = ($lg -split ':', 2)[1].Trim() }
+    $l += "Wi-Fi : $($w.InterfaceDescription) · $(if ($w.Status -eq 'Up') { "connecté$(if ($ssid) { " à $ssid" })$(if ($sig) { ", signal $sig" })" } else { 'non connecté' })" }
+  else { $l += 'Wi-Fi : aucune carte trouvée.'; $etat = 'attention' }
+  $bt = @(Get-PnpDevice -Class Bluetooth -PresentOnly -ErrorAction SilentlyContinue | Where-Object { $_.FriendlyName -match 'Bluetooth|Wireless' -and $_.FriendlyName -notmatch 'Enumerator|LE Generic|RFCOMM|Énumérateur' })
+  if ($bt.Count) { $l += "Bluetooth : $(if (@($bt | Where-Object Status -eq 'OK').Count) { 'fonctionne' } else { 'en erreur' }) ($(@($bt)[0].FriendlyName))"; if (-not @($bt | Where-Object Status -eq 'OK').Count -and $etat -eq 'ok') { $etat = 'attention' } }
+  else { $l += 'Bluetooth : absent.' }
+  try { $pg = New-Object Net.NetworkInformation.Ping; $rp = $pg.Send('1.1.1.1', 2000); $dn = [Net.Dns]::GetHostAddresses('www.microsoft.com')
+    if ($rp.Status -eq 'Success' -and $dn) { $l += "Internet : OK ($($rp.RoundtripTime) ms)" } else { $l += 'Internet : pas de réponse.'; if ($etat -eq 'ok') { $etat = 'attention' } } }
+  catch { $l += 'Internet : pas de connexion.'; if ($etat -eq 'ok') { $etat = 'attention' } }
+  Noter 'reseau' $etat $l }
+function TestGpu {
+  Noter 'gpu' 'cours' @('Lecture des cartes graphiques…')
+  $l = @(); $etat = 'ok'; $cle = 'HKLM:\SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11ce-bfc1-08002be10318}'
+  foreach ($v in @(Get-CimInstance Win32_VideoController)) {
+    $mem = $v.AdapterRAM
+    foreach ($sk in @(Get-ChildItem $cle -ErrorAction SilentlyContinue)) { $pr = Get-ItemProperty $sk.PSPath -ErrorAction SilentlyContinue; if ($pr.DriverDesc -eq $v.Name -and $pr.'HardwareInformation.qwMemorySize') { $mem = [int64]$pr.'HardwareInformation.qwMemorySize' } }
+    $l += "$($v.Name)$(if ($mem -gt 0) { " · $(Go $mem)" })"
+    $l += "   pilote $($v.DriverVersion)$(if ($v.CurrentHorizontalResolution) { " · $($v.CurrentHorizontalResolution) × $($v.CurrentVerticalResolution)" })"
+    if ($v.ConfigManagerErrorCode -ne 0) { $etat = 'echec'; $l += '   en erreur (pilote manquant ?)' }
+    elseif ($v.Name -match 'Basic Display|De base') { $etat = 'attention'; $l += '   pilote de base : installez le pilote (onglet Pilotes)' } }
+  Noter 'gpu' $etat $l }
+function TestWindows {
+  Noter 'windows' 'cours' @("Vérification de l'activation…")
+  $l = @("$($os.Caption) · version $($os.Version)"); $etat = 'ok'
+  $lic = @(Get-CimInstance SoftwareLicensingProduct -Filter "ApplicationID='55c92734-d682-4d71-983e-d6ec3f16059f' AND PartialProductKey IS NOT NULL" -ErrorAction SilentlyContinue)
+  $act = @($lic | Where-Object { $_.LicenseStatus -eq 1 }).Count -gt 0
+  $l += $(if ($act) { 'Windows activé' } else { 'Windows NON activé' }); if (-not $act) { $etat = 'attention' }
+  $adm = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+  if (-not $adm) { $l += 'Secure Boot et TPM : non lus (lancer en administrateur)' } else {
+  try { $sb = Confirm-SecureBootUEFI -ErrorAction Stop; $l += "Secure Boot : $(if ($sb) { 'activé' } else { 'désactivé' })" } catch { $l += 'Secure Boot : non disponible (BIOS ancien ou mode Legacy)' }
+  try { $tp = Get-Tpm -ErrorAction Stop; $l += "TPM : $(if ($tp.TpmPresent -and $tp.TpmReady) { 'présent et prêt' } elseif ($tp.TpmPresent) { 'présent' } else { 'absent' })" } catch { $l += 'TPM : non lu' } }
+  $pb = @(Get-CimInstance Win32_PnPEntity | Where-Object { $_.ConfigManagerErrorCode -and $_.ConfigManagerErrorCode -ne 0 }).Count
+  if ($pb) { $l += "$pb appareil(s) sans pilote (onglet Pilotes)"; if ($etat -eq 'ok') { $etat = 'attention' } }
+  Noter 'windows' $etat $l }
+function TestUsbAuto {
+  $u = @(Get-PnpDevice -Class USB -PresentOnly -ErrorAction SilentlyContinue); $err = @($u | Where-Object { $_.Status -ne 'OK' })
+  $ctl = @(Get-CimInstance Win32_USBController -ErrorAction SilentlyContinue).Count
+  $l = @("$ctl contrôleur(s) USB · $($u.Count) appareil(s) USB", $(if ($err.Count) { "$($err.Count) appareil(s) USB en erreur" } else { 'Aucune erreur USB' }), 'Branchez une clé dans chaque port : bouton ci-dessous.')
+  if ($script:cartes['usb'].Etat -in 'attente', 'cours') { Noter 'usb' $(if ($err.Count) { 'attention' } else { 'attente' }) $l } }
+function TestEcranAuto {
+  $m = @(Get-CimInstance -Namespace root\wmi WmiMonitorID -ErrorAction SilentlyContinue | ForEach-Object { (($_.UserFriendlyName | Where-Object { $_ }) | ForEach-Object { [char]$_ }) -join '' } | Where-Object { $_ })
+  $v = @(Get-CimInstance Win32_VideoController)[0]
+  $l = @("$(if ($m) { $m -join ', ' } else { 'Écran intégré' })$(if ($v.CurrentHorizontalResolution) { " · $($v.CurrentHorizontalResolution) × $($v.CurrentVerticalResolution), $($v.CurrentRefreshRate) Hz" })", 'Test en plein écran : pixels morts, taches, couleurs.')
+  if ($script:cartes['ecran'].Etat -eq 'attente') { Noter 'ecran' 'attente' $l } }
+
+$bDiag.add_Click({
+  $bDiag.Enabled = $false; $bRap.Enabled = $false; $f.UseWaitCursor = $true; $script:verdict = 'Analyse en cours…'; $dHaut.Invalidate()
+  foreach ($t in 'TestCpu', 'TestRam', 'TestDisque', 'TestBatterie', 'TestReseau', 'TestGpu', 'TestWindows', 'TestUsbAuto', 'TestEcranAuto') {
+    try { & $t } catch { $k = @{ TestCpu = 'cpu'; TestRam = 'ram'; TestDisque = 'disque'; TestBatterie = 'batterie'; TestReseau = 'reseau'; TestGpu = 'gpu'; TestWindows = 'windows' }[$t]; if ($k) { Noter $k 'attention' @("Test impossible : $($_.Exception.Message)") } } }
+  $script:dateDiag = Get-Date; $f.UseWaitCursor = $false; $bDiag.Enabled = $true; $bDiag.Text = 'Relancer le diagnostic'; Calculer
+  if (@($script:cartes.Values | Where-Object { $_.Etat -eq 'attente' }).Count) { $script:verdict += '' ; $dHaut.Invalidate() } })
+$bRam.add_Click({ if ([Windows.Forms.MessageBox]::Show("Le test approfondi de la mémoire redémarre le PC (environ 15 minutes).`nEnregistrez votre travail. Continuer ?", 'B4TECH Outils', 'YesNo', 'Question') -eq 'Yes') { Start-Process mdsched.exe } })
+
+# ---------- Test de l'écran : couleurs en plein écran ----------
+$bEcran.add_Click({
+  $script:zcols = @([Drawing.Color]::Black, [Drawing.Color]::White, [Drawing.Color]::Red, [Drawing.Color]::Lime, [Drawing.Color]::Blue, [Drawing.Color]::FromArgb(128, 128, 128), [Drawing.Color]::Yellow, [Drawing.Color]::Cyan, [Drawing.Color]::Magenta)
+  $script:ze2 = New-Object Windows.Forms.Form; $script:ze2.FormBorderStyle = 'None'; $script:ze2.WindowState = 'Maximized'; $script:ze2.TopMost = $true; $script:ze2.BackColor = $script:zcols[0]; $script:ze2.KeyPreview = $true; $script:ze2.Cursor = 'Hand'
+  $script:zai = New-Object Windows.Forms.Label; $script:zai.AutoSize = $true; $script:zai.Font = New-Object Drawing.Font('Segoe UI', 14); $script:zai.ForeColor = [Drawing.Color]::Gray; $script:zai.Location = New-Object Drawing.Point(30, 30)
+  $script:zai.Text = "Cherchez les pixels morts, les taches et les lignes.`nCliquez ou appuyez sur Espace pour la couleur suivante (1 / $($script:zcols.Count)). Échap pour arrêter."
+  $script:ze2.Controls.Add($script:zai); $script:ic = 0
+  $script:zsuivant = { $script:ic++; if ($script:ic -ge $script:zcols.Count) { $script:ze2.Close(); return }; $script:ze2.BackColor = $script:zcols[$script:ic]; $script:zai.Visible = $false }
+  $script:ze2.add_Click($script:zsuivant); $script:zai.add_Click($script:zsuivant)
+  $script:ze2.add_KeyDown({ param($s, $e) if ($e.KeyCode -eq 'Escape') { $script:ze2.Close() } else { & $script:zsuivant } })
+  [void]$script:ze2.ShowDialog()
+  $r = [Windows.Forms.MessageBox]::Show("L'écran est-il parfait ?`n(aucun pixel mort, aucune tache, couleurs correctes)", 'Test de l''écran', 'YesNoCancel', 'Question')
+  if ($r -eq 'Cancel') { return }
+  $l = @($script:cartes['ecran'].Lignes | Select-Object -First 1)
+  if ($r -eq 'Yes') { Noter 'ecran' 'ok' ($l + "Test des $($script:zcols.Count) couleurs : aucun défaut.") } else { Noter 'ecran' 'attention' ($l + 'Défaut visible (pixel mort, tache ou couleur).') }
+  Calculer })
+
+# ---------- Test du clavier AZERTY : chaque touche appuyée s'allume ----------
+$Rangs = @(
+  @(@('Échap', 'Escape', 1.2), @('F1', 'F1'), @('F2', 'F2'), @('F3', 'F3'), @('F4', 'F4'), @('F5', 'F5'), @('F6', 'F6'), @('F7', 'F7'), @('F8', 'F8'), @('F9', 'F9'), @('F10', 'F10'), @('F11', 'F11'), @('F12', 'F12'), @('Suppr', 'Delete', 1.2)),
+  @(@('²', 'Oem7'), @('1', 'D1'), @('2', 'D2'), @('3', 'D3'), @('4', 'D4'), @('5', 'D5'), @('6', 'D6'), @('7', 'D7'), @('8', 'D8'), @('9', 'D9'), @('0', 'D0'), @(')', 'Oem4'), @('=', 'Oemplus'), @('⟵', 'Back', 1.8)),
+  @(@('Tab', 'Tab', 1.4), @('A', 'A'), @('Z', 'Z'), @('E', 'E'), @('R', 'R'), @('T', 'T'), @('Y', 'Y'), @('U', 'U'), @('I', 'I'), @('O', 'O'), @('P', 'P'), @('^', 'Oem6'), @('$', 'Oem1'), @('Entrée', 'Return', 1.4)),
+  @(@('Verr.Maj', 'Capital', 1.7), @('Q', 'Q'), @('S', 'S'), @('D', 'D'), @('F', 'F'), @('G', 'G'), @('H', 'H'), @('J', 'J'), @('K', 'K'), @('L', 'L'), @('M', 'M'), @('ù', 'Oem3'), @('*', 'Oem5', 1.1)),
+  @(@('Maj', 'ShiftKey', 1.3), @('<', 'OemBackslash'), @('W', 'W'), @('X', 'X'), @('C', 'C'), @('V', 'V'), @('B', 'B'), @('N', 'N'), @(',', 'Oemcomma'), @(';', 'OemPeriod'), @(':', 'Oem2'), @('!', 'Oem8'), @('↑', 'Up'), @('Fin', 'End')),
+  @(@('Ctrl', 'ControlKey', 1.3), @('Win', 'LWin', 1.1), @('Alt', 'Menu', 1.1), @('Espace', 'Space', 5.2), @('←', 'Left'), @('↓', 'Down'), @('→', 'Right'), @('Début', 'Home')))
+$bClav.add_Click({
+  $script:zk2 = New-Object Windows.Forms.Form; $script:zk2.Text = 'Test du clavier  ·  appuyez sur chaque touche'; $script:zk2.Size = New-Object Drawing.Size(1000, 470); $script:zk2.StartPosition = 'CenterParent'; $script:zk2.BackColor = $Fond; $script:zk2.KeyPreview = $true
+  $script:zcap = New-Object Windows.Forms.TextBox; $script:zcap.Location = New-Object Drawing.Point(-200, -200); $script:zk2.Controls.Add($script:zcap)
+  $script:zcarte = @{}; $y = 20
+  foreach ($rg in $Rangs) { $x = 20
+    foreach ($t in $rg) { $w = [int](56 * $(if ($t.Count -gt 2) { $t[2] } else { 1 }))
+      $lb = New-Object Windows.Forms.Label; $lb.Text = $t[0]; $lb.TextAlign = 'MiddleCenter'; $lb.Location = New-Object Drawing.Point($x, $y); $lb.Size = New-Object Drawing.Size(($w - 6), 50)
+      $lb.BackColor = $Blanc; $lb.ForeColor = $Marine; $lb.Font = New-Object Drawing.Font('Segoe UI Semibold', 10); $script:zk2.Controls.Add($lb); Rond $lb 8
+      $script:zcarte[[int][Windows.Forms.Keys]$t[1]] = $lb; $x += $w }
+    $y += 56 }
+  $script:zinfo2 = New-Object Windows.Forms.Label; $script:zinfo2.AutoSize = $true; $script:zinfo2.Location = New-Object Drawing.Point(22, ($y + 8)); $script:zinfo2.ForeColor = $Marine; $script:zinfo2.Font = $Gras; $script:zk2.Controls.Add($script:zinfo2)
+  $script:zfin = New-Object Windows.Forms.Button; $script:zfin.Text = 'Terminer'; $script:zfin.Size = New-Object Drawing.Size(150, 40); $script:zfin.Location = New-Object Drawing.Point(810, ($y)); $script:zfin.FlatStyle = 'Flat'; $script:zfin.FlatAppearance.BorderSize = 0; $script:zfin.BackColor = $Jaune; $script:zfin.ForeColor = $Marine; $script:zfin.Font = $Gras; $script:zfin.TabStop = $false; $script:zk2.Controls.Add($script:zfin); Rond $script:zfin 8
+  $script:vues = @{}
+  $script:zmaj = { $script:zinfo2.Text = "Touches qui marchent : $($script:vues.Count) / $($script:zcarte.Count)   (la touche Windows peut ouvrir le menu Démarrer)" }; & $script:zmaj
+  $script:zcap.add_PreviewKeyDown({ param($s, $e) $e.IsInputKey = $true })
+  $script:zk2.add_KeyDown({ param($s, $e) $v = [int]$e.KeyCode; if ($v -eq [int][Windows.Forms.Keys]::RWin) { $v = [int][Windows.Forms.Keys]::LWin }
+    if ($script:zcarte.ContainsKey($v)) { $script:zcarte[$v].BackColor = $Vert2; $script:zcarte[$v].ForeColor = $Blanc; $script:vues[$v] = 1; & $script:zmaj }
+    $e.Handled = $true; $e.SuppressKeyPress = $true })
+  $script:zk2.add_KeyUp({ param($s, $e) if ($e.KeyCode -eq 'PrintScreen') { } ; $e.Handled = $true })
+  $script:zfin.add_Click({ $script:zk2.Close() }); $script:zk2.add_Shown({ $script:zcap.Focus() })
+  [void]$script:zk2.ShowDialog($f)
+  $n = $script:vues.Count; $tot = $script:zcarte.Count
+  $r = [Windows.Forms.MessageBox]::Show("$n touche(s) sur $tot ont répondu.`nToutes les touches du clavier fonctionnent-elles ?", 'Test du clavier', 'YesNoCancel', 'Question')
+  if ($r -eq 'Cancel') { return }
+  if ($r -eq 'Yes') { Noter 'clavier' 'ok' @("$n / $tot touches testées", 'Toutes les touches fonctionnent.') } else { Noter 'clavier' 'echec' @("$n / $tot touches testées", 'Une ou plusieurs touches ne marchent pas.') }
+  Calculer })
+
+# ---------- Test des ports USB : la clé est détectée dans chaque port ----------
+$bUsb.add_Click({
+  $script:zu2 = New-Object Windows.Forms.Form; $script:zu2.Text = 'Test des ports USB'; $script:zu2.Size = New-Object Drawing.Size(560, 420); $script:zu2.StartPosition = 'CenterParent'; $script:zu2.BackColor = $Blanc
+  $script:zt2 = New-Object Windows.Forms.Label; $script:zt2.Text = "Branchez une clé USB dans un port, attendez le ✔,`npuis retirez-la et passez au port suivant."; $script:zt2.Font = New-Object Drawing.Font('Segoe UI', 11); $script:zt2.ForeColor = $Marine; $script:zt2.AutoSize = $true; $script:zt2.Location = New-Object Drawing.Point(20, 16)
+  $script:zlst = New-Object Windows.Forms.ListBox; $script:zlst.Location = New-Object Drawing.Point(20, 74); $script:zlst.Size = New-Object Drawing.Size(500, 230); $script:zlst.Font = New-Object Drawing.Font('Segoe UI', 11); $script:zlst.BorderStyle = 'None'; $script:zlst.BackColor = $Fond
+  $script:zfin = New-Object Windows.Forms.Button; $script:zfin.Text = 'Terminer'; $script:zfin.Size = New-Object Drawing.Size(150, 40); $script:zfin.Location = New-Object Drawing.Point(370, 318); $script:zfin.FlatStyle = 'Flat'; $script:zfin.FlatAppearance.BorderSize = 0; $script:zfin.BackColor = $Jaune; $script:zfin.ForeColor = $Marine; $script:zfin.Font = $Gras; Rond $script:zfin 8
+  $script:zu2.Controls.AddRange(@($script:zt2, $script:zlst, $script:zfin))
+  $script:zlecteurs = { @([IO.DriveInfo]::GetDrives() | Where-Object { $_.DriveType -eq 'Removable' } | ForEach-Object Name) }
+  $script:avant = & $script:zlecteurs; $script:nbUsb = 0
+  $script:ztm = New-Object Windows.Forms.Timer; $script:ztm.Interval = 800
+  $script:ztm.add_Tick({ $mtn = & $script:zlecteurs
+    foreach ($d in $mtn) { if ($script:avant -notcontains $d) { $script:nbUsb++; [void]$script:zlst.Items.Add("✔  Port n° $($script:nbUsb) : clé détectée ($d)  ·  $(Get-Date -Format 'HH:mm:ss')") } }
+    foreach ($d in $script:avant) { if ($mtn -notcontains $d) { [void]$script:zlst.Items.Add('     clé retirée : branchez-la dans le port suivant') } }
+    $script:avant = $mtn })
+  $script:zfin.add_Click({ $script:zu2.Close() }); $script:ztm.Start(); [void]$script:zu2.ShowDialog($f); $script:ztm.Stop()
+  $n = $script:nbUsb
+  if (-not $n) { [Windows.Forms.MessageBox]::Show('Aucune clé détectée : le test des ports n''est pas noté.', 'Test des ports USB') | Out-Null; return }
+  $r = [Windows.Forms.MessageBox]::Show("La clé a été détectée dans $n port(s).`nTous les ports USB du PC ont-ils fonctionné ?", 'Test des ports USB', 'YesNo', 'Question')
+  $l = @($script:cartes['usb'].Lignes | Select-Object -First 2)
+  if ($r -eq 'Yes') { Noter 'usb' 'ok' ($l + "$n port(s) testé(s) : tous fonctionnent.") } else { Noter 'usb' 'echec' ($l + "$n port(s) testé(s) : au moins un port ne marche pas.") }
+  Calculer })
+
+# ---------- Rapport HTML (à imprimer ou à envoyer à l'acheteur) ----------
+$bRap.add_Click({
+  $sv = New-Object Windows.Forms.SaveFileDialog; $sv.Filter = 'Page web (*.html)|*.html'; $sv.InitialDirectory = [Environment]::GetFolderPath('Desktop')
+  $sv.FileName = ("Diagnostic-$($cs.Manufacturer)-$Modele-" + (Get-Date -Format 'yyyy-MM-dd') + '.html') -replace '[\\/:*?"<>|]', '' -replace '\s+', '-'
+  if ($sv.ShowDialog() -ne 'OK') { return }
+  $H = { param($t) [Net.WebUtility]::HtmlEncode("$t") }
+  $logo = ''; if ($B4Logo) { $logo = '<img src="data:image/png;base64,' + [Convert]::ToBase64String($B4Logo) + '" alt="B4TECH">' }
+  $nc = $(if ($script:note -ge 75) { '#13a05f' } elseif ($script:note -ge 50) { '#e67800' } else { '#c8321e' })
+  $lignes = foreach ($c in $script:cartes.Values) {
+    $e3, $cc = switch ($c.Etat) { 'ok' { 'Bon état', '#13a05f' } 'attention' { 'À surveiller', '#e67800' } 'echec' { 'Problème', '#c8321e' } 'info' { 'Information', '#2446ee' } default { 'Non testé', '#8a94b0' } }
+    $ls = (@($c.Lignes) | Where-Object { $_ -notmatch '^Branchez une cl|^Test en plein' } | ForEach-Object { & $H ($_ -replace ' \(bouton ci-dessous[^)]*\)', '') }) -join '<br>'
+    "<tr><th>$(& $H $c.Titre)</th><td><span class=""e"" style=""background:$cc"">$e3</span></td><td>$ls</td></tr>" }
+  $html = @"
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Diagnostic $(& $H "$($cs.Manufacturer) $Modele")</title>
+<style>body{font:15px/1.5 'Segoe UI',Arial,sans-serif;color:#0f1d45;margin:0;background:#f3f6fd}main{max-width:900px;margin:24px auto;background:#fff;border-radius:16px;padding:32px 36px}
+header{display:flex;align-items:center;gap:20px;border-bottom:3px solid #ffc72c;padding-bottom:18px}header img{width:80px}h1{margin:0;font-size:26px}.s{color:#5a6488;margin:4px 0 0}
+.n{display:flex;align-items:center;gap:24px;margin:24px 0}.r{width:120px;height:120px;border-radius:50%;display:grid;place-items:center;font-size:36px;font-weight:800;border:12px solid $nc}.v{font-size:22px;font-weight:700;color:$nc}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;vertical-align:top;padding:10px 8px;border-top:1px solid #e3e8f2}th{width:170px}.e{display:inline-block;color:#fff;border-radius:6px;padding:1px 8px;font-size:13px;white-space:nowrap}
+footer{margin-top:24px;color:#5a6488;font-size:13px}@media print{body{background:#fff}main{margin:0;padding:0}}</style></head><body><main>
+<header>$logo<div><h1>Rapport de diagnostic</h1><p class="s">Chaque ordinateur d'occasion passe une série de tests techniques avant sa mise en vente : état, performances et bon fonctionnement.</p></div></header>
+<p><b>$(& $H "$($cs.Manufacturer) $Modele")</b> · n° de série $(& $H $Serie) · $(& $H $os.Caption)<br>Diagnostic du $((Get-Date $script:dateDiag).ToString('dd/MM/yyyy à HH:mm')) avec B4TECH Outils $Version</p>
+<div class="n"><div class="r">$($script:note)</div><div><div class="v">$(& $H $script:verdict)</div><div class="s">Note sur 100 (bon état = 10 points, à surveiller = 5, problème = 0 ; les tests non faits ne comptent pas)</div></div></div>
+<table>$($lignes -join "`n")</table>
+<footer>B4TECH · b4tech-cours.com · Rapport établi automatiquement ; les tests de l'écran, du clavier et des ports USB sont confirmés par le technicien.</footer></main></body></html>
+"@
+  [IO.File]::WriteAllText($sv.FileName, $html, (New-Object Text.UTF8Encoding($true))); Start-Process $sv.FileName })
+
+
 $f.Controls.Add($corps); $f.Controls.Add($haut)
 Compter
 Ecrire $jL 'Cochez les logiciels, ou collez le code du site, puis « Installer la sélection ».'
@@ -422,7 +708,7 @@ if ($Code) { $champCode.Text = $Code; [void](AppliquerCode $Code) }
 if ($Verifier) {
   "Logiciels : $(@(Feuilles).Count) ; cochés par le code : $(@(Feuilles | Where-Object Checked).Count) ; PC : $($cs.Manufacturer) $Modele $Serie"
   if ($Capture) { $f.TopMost = $true }
-  $f.Add_Shown({ if ($Capture) { foreach ($i in 0, 1) { Montrer $i; [Windows.Forms.Application]::DoEvents(); [Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 300; [Windows.Forms.Application]::DoEvents(); $bm = New-Object Drawing.Bitmap($f.Width, $f.Height); [Drawing.Graphics]::FromImage($bm).CopyFromScreen($f.Location, [Drawing.Point]::Empty, $f.Size); $bm.Save(($Capture -replace '\.png$', "-$i.png")) }
+  $f.Add_Shown({ if ($Capture) { foreach ($i in 0, 1, 2) { Montrer $i; [Windows.Forms.Application]::DoEvents(); [Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 300; [Windows.Forms.Application]::DoEvents(); $bm = New-Object Drawing.Bitmap($f.Width, $f.Height); [Drawing.Graphics]::FromImage($bm).CopyFromScreen($f.Location, [Drawing.Point]::Empty, $f.Size); $bm.Save(($Capture -replace '\.png$', "-$i.png")) }
     # Démonstration de l'avancement (rien n'est installé)
     try {
     Montrer 0; $script:lignes.Clear(); $demo = @(Feuilles | Select-Object -First 5 | ForEach-Object Tag); for ($i = 0; $i -lt $demo.Count; $i++) { [void]$script:lignes.Add((NouvelleLigne $demo[$i] $i)) }
@@ -430,6 +716,6 @@ if ($Verifier) {
     $script:lignes[2].Etat = 'cours'; $script:lignes[2].Phase = 'Téléchargement 48,2 Mo'; $script:lignes[2].Cible = 46
     $proTitre.Text = 'Installation en cours…'; $arbre.Visible = $false; $pro.Visible = $true; Largeurs; $anim.Start()
     $t = Get-Date; while (((Get-Date) - $t).TotalSeconds -lt 2) { [Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 30 }
-    [Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 300; [Windows.Forms.Application]::DoEvents(); $bm = New-Object Drawing.Bitmap($f.Width, $f.Height); [Drawing.Graphics]::FromImage($bm).CopyFromScreen($f.Location, [Drawing.Point]::Empty, $f.Size); $bm.Save(($Capture -replace '\.png$', '-2.png')); $anim.Stop() } catch { "ERREUR démo : $_ ligne $($_.InvocationInfo.ScriptLineNumber)" | Out-File ($Capture -replace '\.png$', '.err') } }; $f.Close() })
+    [Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 300; [Windows.Forms.Application]::DoEvents(); $bm = New-Object Drawing.Bitmap($f.Width, $f.Height); [Drawing.Graphics]::FromImage($bm).CopyFromScreen($f.Location, [Drawing.Point]::Empty, $f.Size); $bm.Save(($Capture -replace '\.png$', '-demo.png')); $anim.Stop() } catch { "ERREUR démo : $_ ligne $($_.InvocationInfo.ScriptLineNumber)" | Out-File ($Capture -replace '\.png$', '.err') } }; $f.Close() })
 }
 [void]$f.ShowDialog()
