@@ -13,7 +13,7 @@ Windows peut afficher « Windows a protégé votre ordinateur » : cliquez sur *
 
 ## Onglet « Logiciels »
 
-- 74 logiciels gratuits, par catégories : navigateurs, bureautique, multimédia, outils, sécurité, diagnostic…
+- 75 logiciels, par catégories : navigateurs, bureautique, multimédia, outils, sécurité, diagnostic…
 - Sélections rapides **Essentiels** et **Technicien**.
 - **Code du site** : cochez vos logiciels sur [la page Logiciels](https://b4tech-cours.com/logiciels), copiez le code, collez-le dans le programme.
 - Chaque logiciel s'installe depuis **sa source officielle** avec [winget](https://learn.microsoft.com/fr-fr/windows/package-manager/winget/), l'outil de Microsoft intégré à Windows : le fichier est vérifié avant l'installation, sans programmes ajoutés.

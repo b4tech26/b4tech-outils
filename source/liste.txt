@@ -9,6 +9,7 @@ Navigateurs|Google Chrome|Google.Chrome|winget|ET|chrome
 Navigateurs|Mozilla Firefox|Mozilla.Firefox.fr|winget|T|firefox
 Navigateurs|Brave|Brave.Brave|winget||brave
 Navigateurs|Opera|Opera.Opera|winget||opera
+Bureautique et PDF|Microsoft 365 Apps (Office : Word, Excel, PowerPoint, Outlook)|Microsoft.Office|winget||microsoft-365
 Bureautique et PDF|LibreOffice|TheDocumentFoundation.LibreOffice|winget|E|libreoffice
 Bureautique et PDF|ONLYOFFICE|ONLYOFFICE.DesktopEditors|winget||onlyoffice
 Bureautique et PDF|Adobe Acrobat Reader|Adobe.Acrobat.Reader.64-bit|winget|E|acrobat-reader
