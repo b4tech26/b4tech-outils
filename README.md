@@ -7,7 +7,7 @@ Il accompagne les cours gratuits de maintenance informatique de [b4tech-cours.co
 
 ## Télécharger
 
-👉 **[B4TECH-Outils.exe](https://github.com/b4tech26/b4tech-outils/releases/latest/download/B4TECH-Outils.exe)** (dernière version)
+👉 **[B4TECH-Outils.exe](https://github.com/b4tech26/b4tech-outils/releases/download/v1.0/B4TECH-Outils.exe)** (dernière version)
 
 Windows peut afficher « Windows a protégé votre ordinateur » : cliquez sur **Informations complémentaires**, puis **Exécuter quand même**.
 
