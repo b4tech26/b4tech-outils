@@ -11,75 +11,180 @@ $Version = '1.0'
   $c = $_.Split('|'); [pscustomobject]@{ Cat = $c[0]; Nom = $c[1]; Id = $c[2]; Source = $c[3]; Pre = $c[4]; Cle = $c[5] }
 }
 
-$Marine = [Drawing.Color]::FromArgb(15, 29, 69); $Jaune = [Drawing.Color]::FromArgb(255, 199, 44)
+$Marine = [Drawing.Color]::FromArgb(15, 29, 69); $Jaune = [Drawing.Color]::FromArgb(255, 199, 44); $Violet = [Drawing.Color]::FromArgb(90, 42, 214)
 $Fond = [Drawing.Color]::FromArgb(243, 246, 253); $Rouge = [Drawing.Color]::FromArgb(200, 50, 30); $Blanc = [Drawing.Color]::White
-$Gras = New-Object Drawing.Font('Segoe UI', 10.5, [Drawing.FontStyle]::Bold); $Normal = New-Object Drawing.Font('Segoe UI', 10.5)
+$Bord = [Drawing.Color]::FromArgb(227, 232, 242); $Gris = [Drawing.Color]::FromArgb(110, 120, 150); $Bleu = [Drawing.Color]::FromArgb(36, 70, 238)
+$Gras = New-Object Drawing.Font('Segoe UI Semibold', 10.5); $Normal = New-Object Drawing.Font('Segoe UI', 10.5)
+$Couleurs = @{ 'vcredist' = '#68217a'; 'vcredist86' = '#68217a'; 'dotnet' = '#512bd4'; 'dotnet9' = '#512bd4'; 'directx' = '#107c10'; 'temurin' = '#ff1464'; 'chrome' = '#4285f4'; 'firefox' = '#ff7139'; 'brave' = '#fb542b'; 'opera' = '#ff1b2d'; 'microsoft-365' = '#d83b01'; 'libreoffice' = '#18a303'; 'onlyoffice' = '#ff6f3d'; 'acrobat-reader' = '#ec1c24'; 'sumatrapdf' = '#f2b01e'; 'pdf24' = '#e53935'; 'thunderbird' = '#0a84ff'; 'vlc' = '#ff8800'; 'audacity' = '#0000cc'; 'obs' = '#302e31'; 'handbrake' = '#c8102e'; 'gimp' = '#5c5543'; 'inkscape' = '#000000'; 'paintnet' = '#1f6fd0'; 'irfanview' = '#d32f2f'; 'sharex' = '#2f9be7'; 'greenshot' = '#3cb043'; 'whatsapp' = '#25d366'; 'telegram' = '#26a5e4'; 'zoom' = '#0b5cff'; 'teams' = '#5059c9'; '7-zip' = '#000000'; 'notepad-plus-plus' = '#90e59a'; 'everything' = '#ff9800'; 'powertoys' = '#0078d4'; 'windirstat' = '#3f51b5'; 'bleachbit' = '#bf3b2c'; 'bcuninstaller' = '#455a64'; 'malwarebytes' = '#0d3ecc'; 'bitwarden' = '#175ddc'; 'keepassxc' = '#6cac4d'; 'veracrypt' = '#2b4c7e'; 'sysinternals' = '#0078d4'; 'intel-dsa' = '#0068b5'; 'nvidia-app' = '#76b900'; 'cpu-z' = '#7b1fa2'; 'hwmonitor' = '#c62828'; 'hwinfo' = '#00897b'; 'gpu-z' = '#2e7d32'; 'crystaldiskinfo' = '#1e88e5'; 'crystaldiskmark' = '#1565c0'; 'rufus' = '#2c8a3c'; 'ventoy' = '#3d7cc9'; 'etcher' = '#2f3640'; 'virtualbox' = '#183a61'; 'anydesk' = '#ef443b'; 'teamviewer' = '#0e8ee9'; 'wireshark' = '#1679a7'; 'advanced-ip-scanner' = '#e65100'; 'putty' = '#3949ab'; 'winscp' = '#1b5e20'; 'vscode' = '#007acc'; 'python' = '#3776ab'; 'git' = '#f05032'; 'klite' = '#1e88e5'; 'imageglass' = '#00a2ed'; 'spotify' = '#1db954'; 'discord' = '#5865f2'; 'googledrive' = '#1fa463'; 'dropbox' = '#0061ff'; 'onedrive' = '#0364b8'; 'revo' = '#e53935'; 'terminal' = '#2d2d2d'; 'pwsh' = '#2671be'; 'steam' = '#1b2838'; 'kaspersky-free' = '#00a88e'; 'kaspersky-standard' = '#00a88e'; 'kaspersky-plus' = '#00a88e'; 'kaspersky-premium' = '#00a88e'; 'avast' = '#ff7800'; 'avg' = '#1f9e3a'; 'avira' = '#e3001b'; 'bitdefender-free' = '#ed1c24'; 'bitdefender' = '#ed1c24'; 'norton' = '#222222'; 'eset' = '#0096a1' }
+$Palette = '#2446ee', '#5a2ad6', '#ff6242', '#13a05f', '#0f1d45', '#e65100', '#00897b', '#c2185b'
 
-# ---------- Fenêtre et en-tête ----------
+# ---------- Outils de dessin : coins arrondis, double tampon ----------
+function Arrondi([Drawing.RectangleF]$r, [float]$rad) {
+  $p = New-Object Drawing.Drawing2D.GraphicsPath; $d = $rad * 2
+  $p.AddArc($r.X, $r.Y, $d, $d, 180, 90); $p.AddArc($r.Right - $d, $r.Y, $d, $d, 270, 90)
+  $p.AddArc($r.Right - $d, $r.Bottom - $d, $d, $d, 0, 90); $p.AddArc($r.X, $r.Bottom - $d, $d, $d, 90, 90); $p.CloseFigure(); $p }
+function Rond($c, $rad) {
+  $maj = { param($s, $e) if ($s.Width -gt 0 -and $s.Height -gt 0) { $s.Region = New-Object Drawing.Region((Arrondi (New-Object Drawing.RectangleF(0, 0, $s.Width, $s.Height)) 8)) } }
+  $c.add_Resize($maj); & $maj $c $null }
+$DB = [Windows.Forms.Control].GetProperty('DoubleBuffered', [Reflection.BindingFlags]'NonPublic,Instance')
+function Lisse($c) { $DB.SetValue($c, $true, $null) }
+function Initiales([string]$nom) {
+  $w = @([regex]::Matches(($nom -replace '\(.*$', ''), '[A-Za-z0-9+]+') | ForEach-Object Value | Where-Object { $_ -notin 'et', 'and', 'y' })
+  if (-not $w.Count) { return $nom.Substring(0, [Math]::Min(2, $nom.Length)) }
+  if ($w.Count -eq 1) { $m = $w[0]; return ($m.Substring(0, 1).ToUpper() + $m.Substring(1, [Math]::Min(1, $m.Length - 1)).ToLower()) }
+  ($w[0].Substring(0, 1) + $w[1].Substring(0, 1)).ToUpper() }
+
+# ---------- Fenêtre et en-tête dégradé ----------
 $f = New-Object Windows.Forms.Form
-$f.Text = "B4TECH Outils $Version"; $f.Size = New-Object Drawing.Size(1040, 760); $f.StartPosition = 'CenterScreen'
-$f.BackColor = $Blanc; $f.Font = New-Object Drawing.Font('Segoe UI', 10); $f.MinimumSize = New-Object Drawing.Size(900, 640)
+$f.Text = "B4TECH Outils $Version"; $f.Size = New-Object Drawing.Size(1120, 800); $f.StartPosition = 'CenterScreen'
+$f.BackColor = $Fond; $f.Font = New-Object Drawing.Font('Segoe UI', 10); $f.MinimumSize = New-Object Drawing.Size(940, 660)
 try { $f.Icon = [Drawing.Icon]::ExtractAssociatedIcon([Diagnostics.Process]::GetCurrentProcess().MainModule.FileName) } catch {}
-$haut = New-Object Windows.Forms.Panel; $haut.Dock = 'Top'; $haut.Height = 86; $haut.BackColor = $Marine
+$haut = New-Object Windows.Forms.Panel; $haut.Dock = 'Top'; $haut.Height = 96; Lisse $haut
 $logoImg = $null
 if ($B4Logo) { $logoImg = [Drawing.Image]::FromStream((New-Object IO.MemoryStream(, $B4Logo))) }
 elseif ($PSScriptRoot -and (Test-Path (Join-Path $PSScriptRoot 'logo.png'))) { $logoImg = [Drawing.Image]::FromFile((Join-Path $PSScriptRoot 'logo.png')) }
-if ($logoImg) { $pb = New-Object Windows.Forms.PictureBox; $pb.Image = $logoImg; $pb.SizeMode = 'Zoom'; $pb.Size = New-Object Drawing.Size(70, 70); $pb.Location = New-Object Drawing.Point(14, 8); $pb.BackColor = $Blanc; $haut.Controls.Add($pb) }
-$t1 = New-Object Windows.Forms.Label; $t1.Text = 'B4TECH Outils'; $t1.ForeColor = $Blanc; $t1.Font = New-Object Drawing.Font('Segoe UI', 18, [Drawing.FontStyle]::Bold); $t1.AutoSize = $true; $t1.Location = New-Object Drawing.Point(96, 8)
-$t2 = New-Object Windows.Forms.Label; $t2.Text = 'Logiciels gratuits et pilotes officiels, en quelques clics.  b4tech-cours.com'; $t2.ForeColor = $Jaune; $t2.AutoSize = $true; $t2.Location = New-Object Drawing.Point(99, 50)
-$haut.Controls.AddRange(@($t1, $t2))
+$script:onglet = 0; $script:pastilles = @()
+$haut.add_Paint({ param($s, $e)
+  $g = $e.Graphics; $g.SmoothingMode = 'AntiAlias'; $g.TextRenderingHint = 'ClearTypeGridFit'
+  $br = New-Object Drawing.Drawing2D.LinearGradientBrush((New-Object Drawing.Rectangle(0, 0, $s.Width, $s.Height)), $Marine, $Violet, 0.0); $g.FillRectangle($br, 0, 0, $s.Width, $s.Height)
+  $g.FillEllipse((New-Object Drawing.SolidBrush([Drawing.Color]::FromArgb(28, 255, 255, 255))), ($s.Width - 260), -120, 300, 300)
+  $g.FillPath([Drawing.Brushes]::White, (Arrondi (New-Object Drawing.RectangleF(20, 13, 70, 70)) 16))
+  if ($logoImg) { $g.DrawImage($logoImg, 25, 18, 60, 60) }
+  $g.DrawString('B4TECH Outils', (New-Object Drawing.Font('Segoe UI', 20, [Drawing.FontStyle]::Bold)), [Drawing.Brushes]::White, 104, 14)
+  $g.DrawString('Logiciels gratuits et pilotes officiels, en quelques clics', (New-Object Drawing.Font('Segoe UI', 10.5)), (New-Object Drawing.SolidBrush($Jaune)), 107, 54)
+  # Onglets en pastilles, à droite
+  $script:pastilles = @(); $x = $s.Width - 24; $fo = New-Object Drawing.Font('Segoe UI Semibold', 11)
+  foreach ($k in 1, 0) {
+    $t = @('Logiciels', 'Pilotes')[$k]; $w = [int]$g.MeasureString($t, $fo).Width + 36; $x -= $w
+    $r = New-Object Drawing.RectangleF($x, 28, $w, 40); $script:pastilles += , @($k, $r)
+    if ($script:onglet -eq $k) { $g.FillPath((New-Object Drawing.SolidBrush($Jaune)), (Arrondi $r 20)); $c = $Marine }
+    else { $g.FillPath((New-Object Drawing.SolidBrush([Drawing.Color]::FromArgb(40, 255, 255, 255))), (Arrondi $r 20)); $c = $Blanc }
+    $sf = New-Object Drawing.StringFormat; $sf.Alignment = 'Center'; $sf.LineAlignment = 'Center'
+    $g.DrawString($t, $fo, (New-Object Drawing.SolidBrush($c)), $r, $sf); $x -= 10 } })
+$haut.add_MouseClick({ param($s, $e) foreach ($p in $script:pastilles) { if ($p[1].Contains($e.X, $e.Y)) { Montrer $p[0] } } })
+$haut.add_MouseMove({ param($s, $e) $s.Cursor = $(if (@($script:pastilles | Where-Object { $_[1].Contains($e.X, $e.Y) }).Count) { 'Hand' } else { 'Default' }) })
+$haut.add_Resize({ $haut.Invalidate() })
 
-$onglets = New-Object Windows.Forms.TabControl; $onglets.Dock = 'Fill'; $onglets.Font = $Gras; $onglets.Padding = New-Object Drawing.Point(18, 6)
-$pL = New-Object Windows.Forms.TabPage('Logiciels'); $pP = New-Object Windows.Forms.TabPage('Pilotes')
-foreach ($p in @($pL, $pP)) { $p.BackColor = $Blanc; $p.Font = New-Object Drawing.Font('Segoe UI', 10) }
-[void]$onglets.TabPages.Add($pL); [void]$onglets.TabPages.Add($pP)
+$corps = New-Object Windows.Forms.Panel; $corps.Dock = 'Fill'; $corps.BackColor = $Fond
+$pL = New-Object Windows.Forms.Panel; $pL.Dock = 'Fill'; $pL.BackColor = $Fond
+$pP = New-Object Windows.Forms.Panel; $pP.Dock = 'Fill'; $pP.BackColor = $Fond; $pP.Visible = $false; $pP.Padding = New-Object Windows.Forms.Padding(16, 14, 0, 14)
+$corps.Controls.Add($pL); $corps.Controls.Add($pP)
+function Montrer($i) { $script:onglet = $i; $pL.Visible = ($i -eq 0); $pP.Visible = ($i -eq 1); $haut.Invalidate(); [Windows.Forms.Application]::DoEvents() }
 
-function Bouton($parent, $texte, $y, $fond, $encre) {
-  $b = New-Object Windows.Forms.Button; $b.Text = $texte; $b.Size = New-Object Drawing.Size(330, 40); $b.Location = New-Object Drawing.Point(14, $y)
-  $b.FlatStyle = 'Flat'; $b.FlatAppearance.BorderSize = 0; $b.BackColor = $fond; $b.ForeColor = $encre; $b.Font = $Gras; $b.Cursor = 'Hand'
-  $parent.Controls.Add($b); $b }
+function Bouton($parent, $texte, $y, $couleur, $encre) {
+  $b = New-Object Windows.Forms.Button; $b.Text = $texte; $b.Size = New-Object Drawing.Size(330, 42); $b.Location = New-Object Drawing.Point(14, $y)
+  $b.FlatStyle = 'Flat'; $b.FlatAppearance.BorderSize = 0; $b.BackColor = $couleur; $b.ForeColor = $encre; $b.Font = $Gras; $b.Cursor = 'Hand'
+  $a = $couleur.ToArgb(); if ($a -eq $Fond.ToArgb()) { $b.BackColor = $Blanc }
+  $b.FlatAppearance.MouseOverBackColor = $(if ($a -eq $Jaune.ToArgb()) { [Drawing.Color]::FromArgb(255, 212, 90) } elseif ($a -eq $Marine.ToArgb()) { $Bleu } else { [Drawing.Color]::FromArgb(232, 237, 252) })
+  $parent.Controls.Add($b); Rond $b 8; $b }
 function Journal($parent, $y) {
-  $j = New-Object Windows.Forms.TextBox; $j.Multiline = $true; $j.ReadOnly = $true; $j.ScrollBars = 'Vertical'
-  $j.Location = New-Object Drawing.Point(14, $y); $j.Size = New-Object Drawing.Size(330, (560 - $y)); $j.Anchor = 'Top,Bottom,Left'
+  $j = New-Object Windows.Forms.TextBox; $j.Multiline = $true; $j.ReadOnly = $true; $j.ScrollBars = 'Vertical'; $j.BorderStyle = 'None'
+  $j.Location = New-Object Drawing.Point(14, $y); $j.Size = New-Object Drawing.Size(330, (600 - $y)); $j.Anchor = 'Top,Bottom,Left'
   $j.Font = New-Object Drawing.Font('Consolas', 9); $j.BackColor = $Blanc; $parent.Controls.Add($j); $j }
 function Ecrire($j, $t) { $j.AppendText($t + [Environment]::NewLine); [Windows.Forms.Application]::DoEvents() }
 function Attendre($job) { while ($job.State -eq 'Running') { [Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 200 }; $r = Receive-Job $job -ErrorAction SilentlyContinue; Remove-Job $job -Force; $r }
+function Pastille($parent, $texte) {
+  $b = New-Object Windows.Forms.Button; $b.Text = $texte; $b.AutoSize = $true; $b.AutoSizeMode = 'GrowAndShrink'; $b.Padding = New-Object Windows.Forms.Padding(10, 3, 10, 3)
+  $b.Margin = New-Object Windows.Forms.Padding(0, 0, 8, 8); $b.FlatStyle = 'Flat'; $b.FlatAppearance.BorderSize = 1; $b.FlatAppearance.BorderColor = $Bord
+  $b.BackColor = $Blanc; $b.ForeColor = $Marine; $b.Font = New-Object Drawing.Font('Segoe UI Semibold', 9.5); $b.Cursor = 'Hand'
+  $b.FlatAppearance.MouseOverBackColor = [Drawing.Color]::FromArgb(232, 237, 252); $parent.Controls.Add($b); Rond $b 8; $b }
 
-# =================== Onglet Logiciels ===================
-$arbre = New-Object Windows.Forms.TreeView; $arbre.CheckBoxes = $true; $arbre.Dock = 'Fill'; $arbre.BackColor = $Fond; $arbre.BorderStyle = 'None'
-$arbre.Font = $Gras; $arbre.ItemHeight = 26; $arbre.FullRowSelect = $true
-foreach ($g in ($Liste | Group-Object Cat)) { $n = $arbre.Nodes.Add($g.Name); foreach ($l in $g.Group) { $e = $n.Nodes.Add($l.Nom); $e.Tag = $l; $e.NodeFont = $Normal } }
-$arbre.ExpandAll(); if ($arbre.Nodes.Count) { $arbre.Nodes[0].EnsureVisible() }
-$script:enCours = $false
-$dL = New-Object Windows.Forms.Panel; $dL.Dock = 'Right'; $dL.Width = 360
-$lc = New-Object Windows.Forms.Label; $lc.Text = 'Code du site b4tech-cours.com :'; $lc.AutoSize = $true; $lc.Location = New-Object Drawing.Point(16, 12); $dL.Controls.Add($lc)
-$champCode = New-Object Windows.Forms.TextBox; $champCode.Location = New-Object Drawing.Point(14, 34); $champCode.Size = New-Object Drawing.Size(220, 28); $champCode.Font = New-Object Drawing.Font('Consolas', 10); $dL.Controls.Add($champCode)
-$bCode = New-Object Windows.Forms.Button; $bCode.Text = 'Appliquer'; $bCode.Location = New-Object Drawing.Point(240, 33); $bCode.Size = New-Object Drawing.Size(104, 29); $bCode.FlatStyle = 'Flat'; $bCode.BackColor = $Jaune; $bCode.ForeColor = $Marine; $bCode.Font = $Gras; $dL.Controls.Add($bCode)
-$bE = Bouton $dL 'Sélection « Essentiels »' 76 $Fond $Marine
-$bT = Bouton $dL 'Sélection « Technicien »' 122 $Fond $Marine
-$bA = Bouton $dL 'Tout décocher' 168 $Fond $Marine
-$bI = Bouton $dL 'Installer la sélection' 224 $Jaune $Marine
-$bU = Bouton $dL 'Tout mettre à jour' 270 $Marine $Blanc
-$nb = New-Object Windows.Forms.Label; $nb.AutoSize = $true; $nb.Location = New-Object Drawing.Point(16, 318); $dL.Controls.Add($nb)
-$barre = New-Object Windows.Forms.ProgressBar; $barre.Size = New-Object Drawing.Size(330, 14); $barre.Location = New-Object Drawing.Point(14, 342); $dL.Controls.Add($barre)
-$jL = Journal $dL 364
-$pL.Controls.Add($arbre); $pL.Controls.Add($dL)
+# =================== Onglet Logiciels : grille de tuiles à cocher ===================
+$arbre = New-Object Windows.Forms.Panel; $arbre.Dock = 'Fill'; $arbre.BackColor = $Fond
+$filtres = New-Object Windows.Forms.Panel; $filtres.Dock = 'Top'; $filtres.Height = 150; $filtres.BackColor = $Fond
+# Recherche (avec texte d'aide) et code du site
+$boite = New-Object Windows.Forms.Panel; $boite.Location = New-Object Drawing.Point(20, 16); $boite.Size = New-Object Drawing.Size(420, 44); $boite.BackColor = $Blanc; Rond $boite 10
+$boite.add_Paint({ param($s, $e) $g = $e.Graphics; $g.SmoothingMode = 'AntiAlias'; $pn = New-Object Drawing.Pen($Gris, 2); $g.DrawEllipse($pn, 14, 13, 13, 13); $g.DrawLine($pn, 25, 24, 30, 29) })
+$q = New-Object Windows.Forms.TextBox; $q.BorderStyle = 'None'; $q.Font = New-Object Drawing.Font('Segoe UI', 11.5); $q.Location = New-Object Drawing.Point(42, 11); $q.Width = 360; $q.ForeColor = $Marine
+$Aide = 'Chercher un logiciel ou une catégorie…'; $script:vide = $true; $q.Text = $Aide; $q.ForeColor = $Gris; $boite.Controls.Add($q)
+$q.add_Enter({ if ($script:vide) { $script:vide = $false; $q.Text = ''; $q.ForeColor = $Marine } })
+$q.add_Leave({ if (-not $q.Text) { $script:vide = $true; $q.Text = $Aide; $q.ForeColor = $Gris } })
+$boite.add_Click({ $q.Focus() })
+$lc = New-Object Windows.Forms.Label; $lc.Text = 'Code du site b4tech-cours.com'; $lc.AutoSize = $true; $lc.ForeColor = $Gris; $lc.Anchor = 'Top,Right'
+$champCode = New-Object Windows.Forms.TextBox; $champCode.Font = New-Object Drawing.Font('Consolas', 11); $champCode.BorderStyle = 'FixedSingle'; $champCode.Size = New-Object Drawing.Size(230, 30); $champCode.Anchor = 'Top,Right'
+$bCode = New-Object Windows.Forms.Button; $bCode.Text = 'Appliquer'; $bCode.Size = New-Object Drawing.Size(110, 32); $bCode.FlatStyle = 'Flat'; $bCode.FlatAppearance.BorderSize = 0; $bCode.BackColor = $Jaune; $bCode.ForeColor = $Marine; $bCode.Font = $Gras; $bCode.Cursor = 'Hand'; $bCode.Anchor = 'Top,Right'; Rond $bCode 8
+$cats = New-Object Windows.Forms.FlowLayoutPanel; $cats.Location = New-Object Drawing.Point(20, 72); $cats.Size = New-Object Drawing.Size(900, 76); $cats.Anchor = 'Top,Left,Right'; $cats.BackColor = $Fond
+$filtres.Controls.AddRange(@($boite, $lc, $champCode, $bCode, $cats))
+function PlacerCode { $w = $filtres.ClientSize.Width; $lc.Location = New-Object Drawing.Point(($w - 362), 2); $champCode.Location = New-Object Drawing.Point(($w - 362), 22); $bCode.Location = New-Object Drawing.Point(($w - 128), 21); $cats.Width = $w - 40 }
+$filtres.add_Resize({ PlacerCode })
+$f.Add_Shown({ $f.ActiveControl = $champCode })
 
-function Feuilles { foreach ($n in $arbre.Nodes) { foreach ($c in $n.Nodes) { $c } } }
-function Compter { $k = @(Feuilles | Where-Object Checked).Count; $nb.Text = "$k logiciel(s) coché(s)" }
-function Parents { foreach ($n in $arbre.Nodes) { $n.Checked = @($n.Nodes | Where-Object { -not $_.Checked }).Count -eq 0 } }
-function Cocher([scriptblock]$test) { $script:enCours = $true; foreach ($c in (Feuilles)) { $c.Checked = [bool](& $test $c.Tag) }; Parents; $script:enCours = $false; Compter }
-$arbre.add_AfterCheck({ param($s, $e)
-  if ($script:enCours) { return }; $script:enCours = $true
-  if (-not $e.Node.Tag) { foreach ($c in $e.Node.Nodes) { $c.Checked = $e.Node.Checked } }
-  $script:enCours = $false; Compter })
+$grille = New-Object Windows.Forms.FlowLayoutPanel; $grille.Dock = 'Fill'; $grille.AutoScroll = $true; $grille.BackColor = $Fond; $grille.Padding = New-Object Windows.Forms.Padding(14, 4, 14, 14); Lisse $grille
+$arbre.Controls.Add($grille); $arbre.Controls.Add($filtres)
+
+# Tuile : logo rond aux initiales, nom, rond à cocher, bande « Ajouté »
+$Peindre = { param($s, $e)
+  $o = $s.Tag; $g = $e.Graphics; $g.SmoothingMode = 'AntiAlias'; $g.TextRenderingHint = 'ClearTypeGridFit'
+  $r = New-Object Drawing.RectangleF(1, 1, ($s.Width - 3), ($s.Height - 3)); $ch = Arrondi $r 14
+  $g.FillPath($(if ($o.Checked) { New-Object Drawing.SolidBrush([Drawing.Color]::FromArgb(246, 248, 255)) } else { [Drawing.Brushes]::White }), $ch)
+  if ($o.Checked) { $g.SetClip($ch); $g.FillRectangle((New-Object Drawing.SolidBrush($Bleu)), 0, ($s.Height - 27), $s.Width, 27); $g.ResetClip()
+    $sf = New-Object Drawing.StringFormat; $sf.Alignment = 'Center'; $sf.LineAlignment = 'Center'
+    $g.DrawString('✓ Ajouté', (New-Object Drawing.Font('Segoe UI Semibold', 9.5)), [Drawing.Brushes]::White, (New-Object Drawing.RectangleF(0, ($s.Height - 27), $s.Width, 26)), $sf) }
+  $pc = $(if ($o.Checked) { $Bleu } elseif ($o.Survol) { [Drawing.Color]::FromArgb(160, 178, 230) } else { $Bord })
+  $g.DrawPath((New-Object Drawing.Pen($pc, $(if ($o.Checked) { 2 } else { 1 }))), $ch)
+  $cx = [int](($s.Width - 60) / 2)
+  $g.FillEllipse([Drawing.Brushes]::White, $cx, 16, 60, 60); $g.DrawEllipse((New-Object Drawing.Pen($Bord)), $cx, 16, 60, 60)
+  $g.FillEllipse((New-Object Drawing.SolidBrush($o.Couleur)), ($cx + 6), 22, 48, 48)
+  $sf = New-Object Drawing.StringFormat; $sf.Alignment = 'Center'; $sf.LineAlignment = 'Center'
+  $g.DrawString($o.Init, (New-Object Drawing.Font('Segoe UI', 12, [Drawing.FontStyle]::Bold)), [Drawing.Brushes]::White, (New-Object Drawing.RectangleF(($cx + 6), 22, 48, 48)), $sf)
+  $sf2 = New-Object Drawing.StringFormat; $sf2.Alignment = 'Center'; $sf2.Trimming = 'EllipsisWord'
+  $g.DrawString($o.Court, $Gras, (New-Object Drawing.SolidBrush($Marine)), (New-Object Drawing.RectangleF(8, 84, ($s.Width - 16), 40)), $sf2)
+  if ($o.Checked) { $g.FillEllipse((New-Object Drawing.SolidBrush($Bleu)), ($s.Width - 31), 10, 21, 21)
+    $pn = New-Object Drawing.Pen([Drawing.Color]::White, 2.4); $g.DrawLines($pn, [Drawing.PointF[]]@((New-Object Drawing.PointF(($s.Width - 26), 20.5)), (New-Object Drawing.PointF(($s.Width - 22), 24.5)), (New-Object Drawing.PointF(($s.Width - 15), 16)))) }
+  else { $g.DrawEllipse((New-Object Drawing.Pen([Drawing.Color]::FromArgb(184, 192, 214), 1.6)), ($s.Width - 31), 10, 21, 21) } }
+$infob = New-Object Windows.Forms.ToolTip
+$script:tuiles = New-Object Collections.ArrayList
+foreach ($l in $Liste) {
+  $hex = $Couleurs[$l.Cle]; if (-not $hex) { $hex = $Palette[([int][char]$l.Nom[0] + $l.Nom.Length) % $Palette.Count] }
+  $o = [pscustomobject]@{ Checked = $false; Tag = $l; Survol = $false; Couleur = [Drawing.ColorTranslator]::FromHtml($hex); Init = (Initiales $l.Nom); Court = ($l.Nom -replace '\s*\(Office.*\)$', ''); Ctl = $null }
+  $t = New-Object Windows.Forms.Panel; $t.Size = New-Object Drawing.Size(156, 152); $t.Margin = New-Object Windows.Forms.Padding(6); $t.BackColor = $Fond; $t.Cursor = 'Hand'; $t.Tag = $o; Lisse $t
+  $o.Ctl = $t; $t.add_Paint($Peindre); $infob.SetToolTip($t, "$($l.Nom)  ·  $($l.Cat)")
+  $t.add_MouseEnter({ param($s, $e) $s.Tag.Survol = $true; $s.Invalidate() }); $t.add_MouseLeave({ param($s, $e) $s.Tag.Survol = $false; $s.Invalidate() })
+  $t.add_Click({ param($s, $e) $s.Tag.Checked = -not $s.Tag.Checked; $s.Invalidate(); Compter })
+  [void]$script:tuiles.Add($o); $grille.Controls.Add($t) }
+
+# Catégories et sélections rapides
+$script:cat = ''
+function Filtrer {
+  if ($script:vide) { $m = '' } else { $m = $q.Text.Trim().ToLower() }
+  $grille.SuspendLayout()
+  foreach ($o in $script:tuiles) { $o.Ctl.Visible = ((-not $script:cat -or $o.Tag.Cat -eq $script:cat) -and (-not $m -or $o.Tag.Nom.ToLower().Contains($m) -or $o.Tag.Cat.ToLower().Contains($m))) }
+  $grille.ResumeLayout() }
+$q.add_TextChanged({ Filtrer })
+$script:bcats = @()
+foreach ($c in @('') + @($Liste | ForEach-Object Cat | Select-Object -Unique)) {
+  $b = Pastille $cats $(if ($c) { $c } else { 'Tous' }); $b.Tag = $c; $script:bcats += $b
+  $b.add_Click({ param($s, $e) $script:cat = $s.Tag
+    foreach ($x in $script:bcats) { $on = ($x.Tag -eq $script:cat); $x.BackColor = $(if ($on) { $Marine } else { $Blanc }); $x.ForeColor = $(if ($on) { $Blanc } else { $Marine }) }
+    Filtrer }) }
+$script:bcats[0].BackColor = $Marine; $script:bcats[0].ForeColor = $Blanc
+
+# Barre du bas : sélections, nombre choisi, mise à jour, installation
+$basL = New-Object Windows.Forms.Panel; $basL.Dock = 'Bottom'; $basL.Height = 72; $basL.BackColor = $Blanc
+$basL.add_Paint({ param($s, $e) $e.Graphics.DrawLine((New-Object Drawing.Pen($Bord)), 0, 0, $s.Width, 0) })
+$selF = New-Object Windows.Forms.FlowLayoutPanel; $selF.Location = New-Object Drawing.Point(18, 20); $selF.Size = New-Object Drawing.Size(420, 40); $selF.BackColor = $Blanc
+$bE = Pastille $selF '★  Essentiels'; $bT = Pastille $selF '✚  Technicien'; $bA = Pastille $selF 'Tout décocher'
+$nb = New-Object Windows.Forms.Label; $nb.AutoSize = $true; $nb.Font = $Gras; $nb.ForeColor = $Marine; $nb.Anchor = 'Top,Right'
+$bU = New-Object Windows.Forms.Button; $bU.Text = 'Tout mettre à jour'; $bU.Size = New-Object Drawing.Size(170, 44); $bU.FlatStyle = 'Flat'; $bU.FlatAppearance.BorderColor = $Marine; $bU.FlatAppearance.BorderSize = 2; $bU.BackColor = $Blanc; $bU.ForeColor = $Marine; $bU.Font = $Gras; $bU.Cursor = 'Hand'; $bU.Anchor = 'Top,Right'; Rond $bU 8
+$bI = New-Object Windows.Forms.Button; $bI.Text = 'Installer'; $bI.Size = New-Object Drawing.Size(190, 44); $bI.FlatStyle = 'Flat'; $bI.FlatAppearance.BorderSize = 0; $bI.BackColor = $Jaune; $bI.ForeColor = $Marine; $bI.Font = New-Object Drawing.Font('Segoe UI', 11, [Drawing.FontStyle]::Bold); $bI.Cursor = 'Hand'; $bI.Anchor = 'Top,Right'; Rond $bI 8
+$bI.FlatAppearance.MouseOverBackColor = [Drawing.Color]::FromArgb(255, 212, 90)
+$basL.Controls.AddRange(@($selF, $nb, $bU, $bI))
+function PlacerBas { $w = $basL.ClientSize.Width; $bI.Location = New-Object Drawing.Point(($w - 210), 14); $bU.Location = New-Object Drawing.Point(($w - 392), 14); $nb.Location = New-Object Drawing.Point(($w - 392 - $nb.Width - 18), 26) }
+$basL.add_Resize({ PlacerBas })
+$jL = New-Object Windows.Forms.TextBox; $jL.Multiline = $true   # journal gardé en mémoire (non affiché)
+$barre = New-Object Windows.Forms.ProgressBar
+$pL.Controls.Add($arbre); $pL.Controls.Add($basL)
+
+function Feuilles { $script:tuiles }
+function Compter { $k = @($script:tuiles | Where-Object Checked).Count; $nb.Text = "$k logiciel(s) choisi(s)"; $bI.Text = $(if ($k) { "Installer ($k)" } else { 'Installer' }); PlacerBas }
+function Cocher([scriptblock]$test) { foreach ($o in $script:tuiles) { $o.Checked = [bool](& $test $o.Tag); $o.Ctl.Invalidate() }; Compter }
 $bE.add_Click({ Cocher { param($t) $t.Pre -like '*E*' } }); $bT.add_Click({ Cocher { param($t) $t.Pre -like '*T*' } }); $bA.add_Click({ Cocher { param($t) $false } })
 # Code du site : « B4.chrome.vlc.7-zip » (clés séparées par des points)
 function AppliquerCode([string]$c) {
   $cles = @($c.Trim() -replace '^B4\.?', '' -split '\.' | Where-Object { $_ })
   if (-not $cles.Count) { return 0 }
   Cocher { param($t) $cles -contains $t.Cle }
-  @(Feuilles | Where-Object Checked).Count }
+  @($script:tuiles | Where-Object Checked).Count }
 $bCode.add_Click({
   $k = AppliquerCode $champCode.Text
   if ($k) { Ecrire $jL "Code appliqué : $k logiciel(s) coché(s)." } else { [Windows.Forms.MessageBox]::Show("Code non reconnu. Copiez-le depuis la page Logiciels du site.", 'B4TECH Outils') | Out-Null } })
@@ -140,6 +245,7 @@ function Finir($x, $etat) {
   switch ($etat) {
     'ok'    { $x.Ic.Text = '✔'; $x.Ic.ForeColor = $Vert; $x.Pl.BackColor = $Vert; $x.St.Text = 'Installé · 100 %'; $x.St.ForeColor = $Vert }
     'deja'  { $x.Ic.Text = '✔'; $x.Ic.ForeColor = $Bleu; $x.Pl.BackColor = $Bleu; $x.St.Text = 'Déjà installé'; $x.St.ForeColor = $Bleu }
+    'web'   { $x.Ic.Text = '➜'; $x.Ic.ForeColor = $Violet; $x.Pl.BackColor = $Violet; $x.St.Text = 'Site officiel ouvert'; $x.St.ForeColor = $Violet }
     'echec' { $x.Ic.Text = '✖'; $x.Ic.ForeColor = $Rouge; $x.Pl.BackColor = $Rouge; $x.St.Text = 'Échec'; $x.St.ForeColor = $Rouge } } }
 
 # Taille du fichier d'installation (en tâche de fond) : adresse lue dans « winget show » (ligne avant l'empreinte SHA256), puis requête HEAD.
@@ -182,7 +288,7 @@ $bI.add_Click({
   if (-not (Get-Command winget -ErrorAction SilentlyContinue)) { [Windows.Forms.MessageBox]::Show("winget est absent. Installez « App Installer » depuis le Microsoft Store, puis relancez.", 'B4TECH Outils') | Out-Null; return }
   $choix = @(Feuilles | Where-Object Checked | ForEach-Object Tag)
   if (-not $choix.Count) { [Windows.Forms.MessageBox]::Show('Cochez au moins un logiciel.', 'B4TECH Outils') | Out-Null; return }
-  OccupeL $true; $jL.Clear(); $barre.Maximum = $choix.Count; $barre.Value = 0; $ok = 0; $deja = 0; $err = @()
+  OccupeL $true; $jL.Clear(); $barre.Maximum = $choix.Count; $barre.Value = 0; $ok = 0; $deja = 0; $web = 0; $err = @()
   $proListe.Controls.Clear(); $script:lignes.Clear()
   for ($i = 0; $i -lt $choix.Count; $i++) { [void]$script:lignes.Add((NouvelleLigne $choix[$i] $i)) }
   $proTitre.Text = 'Installation en cours…'; $bRetour.Visible = $false; $arbre.Visible = $false; $pro.Visible = $true; Largeurs; $anim.Start()
@@ -190,6 +296,7 @@ $bI.add_Click({
     $l = $choix[$i]; $x = $script:lignes[$i]
     $proListe.ScrollControlIntoView($proListe.Controls[$i])
     Ecrire $jL "→ $($l.Nom)…"
+    if ($l.Source -eq 'web') { Start-Process $l.Id; Finir $x 'web'; Ecrire $jL '   site officiel ouvert'; $web++; $barre.Value++; continue }   # Kaspersky, ESET… : absents de winget
     $code2 = InstallerUn $l $x
     if ($code2 -eq 0) { Finir $x 'ok'; Ecrire $jL '   installé'; $ok++ }
     elseif ($code2 -in -1978335189, -1978335135) { Finir $x 'deja'; Ecrire $jL '   déjà installé'; $deja++ }
@@ -199,6 +306,7 @@ $bI.add_Click({
   for ($k = 0; $k -lt 8; $k++) { [Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 90 }
   $anim.Stop(); $proPlein.Width = $proPiste.ClientSize.Width
   $proTotal.Text = '{0} installé(s), {1} déjà présent(s), {2} échec(s)   ·   100 %' -f $ok, $deja, $err.Count
+  if ($web) { $proTotal.Text += "   ·   $web site(s) ouvert(s) : terminez l'installation dans le navigateur" }
   $proTitre.Text = $(if ($err) { 'Terminé, avec des erreurs' } else { 'Terminé !' }); $bRetour.Visible = $true
   Ecrire $jL ''; Ecrire $jL "Terminé : $ok installé(s), $deja déjà présent(s), $($err.Count) échec(s)."
   if ($err) { Ecrire $jL ('À refaire : ' + ($err -join ', ')) }
@@ -229,8 +337,9 @@ function PageFabricant {
   return $null }
 $pageFab = PageFabricant
 
-$info = New-Object Windows.Forms.Label; $info.Dock = 'Top'; $info.Height = 54; $info.BackColor = $Fond; $info.Padding = New-Object Windows.Forms.Padding(12, 6, 6, 6)
-$info.Font = $Gras; $info.ForeColor = $Marine
+$info = New-Object Windows.Forms.Label; $info.Dock = 'Top'; $info.Height = 74; $info.BackColor = $Blanc; $info.Padding = New-Object Windows.Forms.Padding(18, 10, 6, 6)
+$info.Font = New-Object Drawing.Font('Segoe UI Semibold', 11.5); $info.ForeColor = $Marine
+$sep = New-Object Windows.Forms.Panel; $sep.Dock = 'Top'; $sep.Height = 12; $sep.BackColor = $Fond
 $info.Text = "$($cs.Manufacturer)  ·  $Modele  ·  n° de série : $(if ($Serie) { $Serie } else { 'inconnu' })`n$($os.Caption)  ·  version $($os.Version)"
 $liste = New-Object Windows.Forms.ListView; $liste.View = 'Details'; $liste.CheckBoxes = $true; $liste.FullRowSelect = $true
 $liste.Dock = 'Fill'; $liste.BackColor = $Blanc; $liste.BorderStyle = 'None'; $liste.Font = $Normal
@@ -246,7 +355,7 @@ $bRest = Bouton $dP 'Restaurer des pilotes' 212 $Fond $Marine
 $bDev = Bouton $dP 'Gestionnaire de périphériques' 258 $Fond $Marine
 $barreP = New-Object Windows.Forms.ProgressBar; $barreP.Size = New-Object Drawing.Size(330, 14); $barreP.Location = New-Object Drawing.Point(14, 312); $dP.Controls.Add($barreP)
 $jP = Journal $dP 336
-$milieu = New-Object Windows.Forms.Panel; $milieu.Dock = 'Fill'; $milieu.Controls.Add($liste); $milieu.Controls.Add($info)
+$milieu = New-Object Windows.Forms.Panel; $milieu.Dock = 'Fill'; $milieu.Controls.Add($liste); $milieu.Controls.Add($sep); $milieu.Controls.Add($info)
 $pP.Controls.Add($milieu); $pP.Controls.Add($dP)
 if (-not $pageFab) { $bFab.Enabled = $false; $bFab.Text = 'Site du fabricant (non trouvé)' }
 function OccupeP($oui) { foreach ($b in @($bScan, $bInst, $bFab, $bSave, $bRest, $bDev)) { $b.Enabled = -not $oui }; if (-not $oui -and -not $pageFab) { $bFab.Enabled = $false }; $f.UseWaitCursor = $oui; $barreP.Style = $(if ($oui) { 'Marquee' } else { 'Blocks' }) }
@@ -304,7 +413,7 @@ $bRest.add_Click({
   foreach ($l in @(Attendre $job)) { if ($l) { Ecrire $jP "  $l" } }; OccupeP $false; Ecrire $jP 'Restauration terminée. Redémarrez si Windows le demande.' })
 
 # ---------- Lancement ----------
-$f.Controls.Add($onglets); $f.Controls.Add($haut)
+$f.Controls.Add($corps); $f.Controls.Add($haut)
 Compter
 Ecrire $jL 'Cochez les logiciels, ou collez le code du site, puis « Installer la sélection ».'
 Ecrire $jP 'Cliquez sur « 1. Analyser le PC ».'
@@ -312,14 +421,15 @@ if ($pageFab) { Ecrire $jP "Fabricant détecté : $($cs.Manufacturer)" } else { 
 if ($Code) { $champCode.Text = $Code; [void](AppliquerCode $Code) }
 if ($Verifier) {
   "Logiciels : $(@(Feuilles).Count) ; cochés par le code : $(@(Feuilles | Where-Object Checked).Count) ; PC : $($cs.Manufacturer) $Modele $Serie"
-  $f.Add_Shown({ if ($Capture) { foreach ($i in 0, 1) { $onglets.SelectedIndex = $i; [Windows.Forms.Application]::DoEvents(); $bm = New-Object Drawing.Bitmap($f.Width, $f.Height); $f.DrawToBitmap($bm, (New-Object Drawing.Rectangle(0, 0, $f.Width, $f.Height))); $bm.Save(($Capture -replace '\.png$', "-$i.png")) }
+  if ($Capture) { $f.TopMost = $true }
+  $f.Add_Shown({ if ($Capture) { foreach ($i in 0, 1) { Montrer $i; [Windows.Forms.Application]::DoEvents(); [Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 300; [Windows.Forms.Application]::DoEvents(); $bm = New-Object Drawing.Bitmap($f.Width, $f.Height); [Drawing.Graphics]::FromImage($bm).CopyFromScreen($f.Location, [Drawing.Point]::Empty, $f.Size); $bm.Save(($Capture -replace '\.png$', "-$i.png")) }
     # Démonstration de l'avancement (rien n'est installé)
     try {
-    $onglets.SelectedIndex = 0; $script:lignes.Clear(); $demo = @(Feuilles | Select-Object -First 5 | ForEach-Object Tag); for ($i = 0; $i -lt $demo.Count; $i++) { [void]$script:lignes.Add((NouvelleLigne $demo[$i] $i)) }
+    Montrer 0; $script:lignes.Clear(); $demo = @(Feuilles | Select-Object -First 5 | ForEach-Object Tag); for ($i = 0; $i -lt $demo.Count; $i++) { [void]$script:lignes.Add((NouvelleLigne $demo[$i] $i)) }
     Finir $script:lignes[0] 'ok'; Finir $script:lignes[1] 'deja'
     $script:lignes[2].Etat = 'cours'; $script:lignes[2].Phase = 'Téléchargement 48,2 Mo'; $script:lignes[2].Cible = 46
     $proTitre.Text = 'Installation en cours…'; $arbre.Visible = $false; $pro.Visible = $true; Largeurs; $anim.Start()
     $t = Get-Date; while (((Get-Date) - $t).TotalSeconds -lt 2) { [Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 30 }
-    $bm = New-Object Drawing.Bitmap($f.Width, $f.Height); $f.DrawToBitmap($bm, (New-Object Drawing.Rectangle(0, 0, $f.Width, $f.Height))); $bm.Save(($Capture -replace '\.png$', '-2.png')); $anim.Stop() } catch { "ERREUR démo : $_ ligne $($_.InvocationInfo.ScriptLineNumber)" | Out-File ($Capture -replace '\.png$', '.err') } }; $f.Close() })
+    [Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 300; [Windows.Forms.Application]::DoEvents(); $bm = New-Object Drawing.Bitmap($f.Width, $f.Height); [Drawing.Graphics]::FromImage($bm).CopyFromScreen($f.Location, [Drawing.Point]::Empty, $f.Size); $bm.Save(($Capture -replace '\.png$', '-2.png')); $anim.Stop() } catch { "ERREUR démo : $_ ligne $($_.InvocationInfo.ScriptLineNumber)" | Out-File ($Capture -replace '\.png$', '.err') } }; $f.Close() })
 }
 [void]$f.ShowDialog()

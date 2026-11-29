@@ -13,7 +13,7 @@ Windows peut afficher « Windows a protégé votre ordinateur » : cliquez sur *
 
 ## Onglet « Logiciels »
 
-- 75 logiciels, par catégories : navigateurs, bureautique, multimédia, outils, sécurité, diagnostic…
+- 86 logiciels, dont les antivirus (Kaspersky, Avast, AVG, Avira, Bitdefender, Norton, ESET), par catégories : navigateurs, bureautique, multimédia, outils, sécurité, diagnostic…
 - Sélections rapides **Essentiels** et **Technicien**.
 - **Avancement animé** : une ligne par logiciel, avec la phase (téléchargement, installation) et le pourcentage, plus une barre générale.
 - **Code du site** : cochez vos logiciels sur [la page Logiciels](https://b4tech-cours.com/logiciels), copiez le code, collez-le dans le programme.

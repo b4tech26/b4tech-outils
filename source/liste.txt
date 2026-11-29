@@ -52,6 +52,17 @@ Sécurité|Bitwarden|Bitwarden.Bitwarden|winget||bitwarden
 Sécurité|KeePassXC|KeePassXCTeam.KeePassXC|winget||keepassxc
 Sécurité|VeraCrypt|IDRIX.VeraCrypt|winget||veracrypt
 Sécurité|Sysinternals Suite|Microsoft.Sysinternals.Suite|winget|T|sysinternals
+Antivirus|Kaspersky Free|https://www.kaspersky.fr/downloads/free-antivirus|web||kaspersky-free
+Antivirus|Kaspersky Standard (ancien Anti-Virus)|https://www.kaspersky.fr/downloads/standard|web||kaspersky-standard
+Antivirus|Kaspersky Plus (ancien Internet Security)|https://www.kaspersky.fr/downloads/plus|web||kaspersky-plus
+Antivirus|Kaspersky Premium (ancien Total Security)|https://www.kaspersky.fr/downloads/premium|web||kaspersky-premium
+Antivirus|Avast Free Antivirus|XPDNZJFNCR1B07|msstore||avast
+Antivirus|AVG AntiVirus Free|XP8BX2DWV7TF50|msstore||avg
+Antivirus|Avira Security|XPFD23M0L795KD|msstore||avira
+Antivirus|Bitdefender Antivirus Free|https://www.bitdefender.com/fr-fr/consumer/free-antivirus|web||bitdefender-free
+Antivirus|Bitdefender Total Security|XP9K931FWBP5V5|msstore||bitdefender
+Antivirus|Norton 360|XPFNZKWN35KD6Z|msstore||norton
+Antivirus|ESET HOME Security|https://www.eset.com/fr/telecharger/|web||eset
 Pilotes|Intel Driver & Support Assistant|Intel.IntelDriverAndSupportAssistant|winget||intel-dsa
 Pilotes|NVIDIA App|XP8CLZL93F5Z4P|msstore||nvidia-app
 Diagnostic du matériel|CPU-Z|CPUID.CPU-Z|winget|T|cpu-z
