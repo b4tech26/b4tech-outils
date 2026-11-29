@@ -437,10 +437,10 @@ $dHaut.add_Paint({ param($s, $e)
   $g.DrawString("$($cs.Manufacturer) $Modele  ·  n° de série $(if ($Serie) { $Serie } else { 'inconnu' })", (New-Object Drawing.Font('Segoe UI', 10.5)), (New-Object Drawing.SolidBrush($Gris)), 162, 60)
   $vc = $(if ($null -eq $script:note) { $Gris } elseif ($script:note -ge 75) { $Vert2 } elseif ($script:note -ge 50) { $Orange } else { $Rouge })
   $g.DrawString($script:verdict, (New-Object Drawing.Font('Segoe UI Semibold', 13)), (New-Object Drawing.SolidBrush($vc)), 160, 88) })
-$bDiag = New-Object Windows.Forms.Button; $bDiag.Text = 'Lancer le diagnostic'; $bDiag.Size = New-Object Drawing.Size(230, 46); $bDiag.FlatStyle = 'Flat'; $bDiag.FlatAppearance.BorderSize = 0; $bDiag.BackColor = $Jaune; $bDiag.ForeColor = $Marine; $bDiag.Font = New-Object Drawing.Font('Segoe UI', 11, [Drawing.FontStyle]::Bold); $bDiag.Cursor = 'Hand'; $bDiag.Anchor = 'Top,Right'; Rond $bDiag 8
-$bRap = New-Object Windows.Forms.Button; $bRap.Text = 'Enregistrer le rapport'; $bRap.Size = New-Object Drawing.Size(230, 46); $bRap.FlatStyle = 'Flat'; $bRap.FlatAppearance.BorderSize = 0; $bRap.BackColor = $Marine; $bRap.ForeColor = $Blanc; $bRap.Font = $Gras; $bRap.Cursor = 'Hand'; $bRap.Anchor = 'Top,Right'; $bRap.Enabled = $false; Rond $bRap 8
+$bDiag = New-Object Windows.Forms.Button; $bDiag.Text = 'Lancer le diagnostic complet'; $bDiag.Size = New-Object Drawing.Size(250, 46); $bDiag.FlatStyle = 'Flat'; $bDiag.FlatAppearance.BorderSize = 0; $bDiag.BackColor = $Jaune; $bDiag.ForeColor = $Marine; $bDiag.Font = New-Object Drawing.Font('Segoe UI', 11, [Drawing.FontStyle]::Bold); $bDiag.Cursor = 'Hand'; $bDiag.Anchor = 'Top,Right'; Rond $bDiag 8
+$bRap = New-Object Windows.Forms.Button; $bRap.Text = 'Enregistrer le rapport'; $bRap.Size = New-Object Drawing.Size(250, 46); $bRap.FlatStyle = 'Flat'; $bRap.FlatAppearance.BorderSize = 0; $bRap.BackColor = $Marine; $bRap.ForeColor = $Blanc; $bRap.Font = $Gras; $bRap.Cursor = 'Hand'; $bRap.Anchor = 'Top,Right'; $bRap.Enabled = $false; Rond $bRap 8
 $dHaut.Controls.AddRange(@($bDiag, $bRap))
-$dHaut.add_Resize({ $w = $dHaut.ClientSize.Width; $bDiag.Location = New-Object Drawing.Point(($w - 254), 24); $bRap.Location = New-Object Drawing.Point(($w - 254), 80) })
+$dHaut.add_Resize({ $w = $dHaut.ClientSize.Width; $bDiag.Location = New-Object Drawing.Point(($w - 274), 24); $bRap.Location = New-Object Drawing.Point(($w - 274), 80) })
 $dGrille = New-Object Windows.Forms.FlowLayoutPanel; $dGrille.Dock = 'Fill'; $dGrille.AutoScroll = $true; $dGrille.BackColor = $Fond; $dGrille.Padding = New-Object Windows.Forms.Padding(14, 12, 14, 14); Lisse $dGrille
 $pD.Controls.Add($dGrille); $pD.Controls.Add($dHaut)
 
@@ -596,7 +596,11 @@ $bDiag.add_Click({
   foreach ($t in 'TestCpu', 'TestRam', 'TestDisque', 'TestBatterie', 'TestReseau', 'TestGpu', 'TestWindows', 'TestUsbAuto', 'TestEcranAuto') {
     try { & $t } catch { $k = @{ TestCpu = 'cpu'; TestRam = 'ram'; TestDisque = 'disque'; TestBatterie = 'batterie'; TestReseau = 'reseau'; TestGpu = 'gpu'; TestWindows = 'windows' }[$t]; if ($k) { Noter $k 'attention' @("Test impossible : $($_.Exception.Message)") } } }
   $script:dateDiag = Get-Date; $f.UseWaitCursor = $false; $bDiag.Enabled = $true; $bDiag.Text = 'Relancer le diagnostic'; Calculer
-  if (@($script:cartes.Values | Where-Object { $_.Etat -eq 'attente' }).Count) { $script:verdict += '' ; $dHaut.Invalidate() } })
+  # Un seul clic : les tests guidés s'enchaînent (écran, clavier, ports USB) ; il suffit de répondre Oui ou Non
+  foreach ($k2 in 'ecran', 'clavier', 'usb') { if ($script:cartes[$k2].Etat -eq 'attente') {
+    $dGrille.ScrollControlIntoView($script:cartes[$k2].Et.Parent); [Windows.Forms.Application]::DoEvents()
+    switch ($k2) { 'ecran' { $bEcran.PerformClick() } 'clavier' { $bClav.PerformClick() } 'usb' { $bUsb.PerformClick() } } } }
+  Calculer })
 $bRam.add_Click({ if ([Windows.Forms.MessageBox]::Show("Le test approfondi de la mémoire redémarre le PC (environ 15 minutes).`nEnregistrez votre travail. Continuer ?", 'B4TECH Outils', 'YesNo', 'Question') -eq 'Yes') { Start-Process mdsched.exe } })
 
 # ---------- Test de l'écran : couleurs en plein écran ----------
