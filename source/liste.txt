@@ -1,0 +1,76 @@
+$Liste = @'
+Composants Windows|Visual C++ (64 bits)|Microsoft.VCRedist.2015+.x64|winget|ET|vcredist
+Composants Windows|Visual C++ (32 bits)|Microsoft.VCRedist.2015+.x86|winget|ET|vcredist86
+Composants Windows|.NET Desktop Runtime 8|Microsoft.DotNet.DesktopRuntime.8|winget|ET|dotnet
+Composants Windows|.NET Desktop Runtime 9|Microsoft.DotNet.DesktopRuntime.9|winget||dotnet9
+Composants Windows|DirectX (runtime)|Microsoft.DirectX|winget||directx
+Composants Windows|Java (Eclipse Temurin 21)|EclipseAdoptium.Temurin.21.JRE|winget||temurin
+Navigateurs|Google Chrome|Google.Chrome|winget|ET|chrome
+Navigateurs|Mozilla Firefox|Mozilla.Firefox.fr|winget|T|firefox
+Navigateurs|Brave|Brave.Brave|winget||brave
+Navigateurs|Opera|Opera.Opera|winget||opera
+Bureautique et PDF|LibreOffice|TheDocumentFoundation.LibreOffice|winget|E|libreoffice
+Bureautique et PDF|ONLYOFFICE|ONLYOFFICE.DesktopEditors|winget||onlyoffice
+Bureautique et PDF|Adobe Acrobat Reader|Adobe.Acrobat.Reader.64-bit|winget|E|acrobat-reader
+Bureautique et PDF|SumatraPDF|SumatraPDF.SumatraPDF|winget|T|sumatrapdf
+Bureautique et PDF|PDF24 Creator|geeksoftwareGmbH.PDF24Creator|winget||pdf24
+Bureautique et PDF|Thunderbird|Mozilla.Thunderbird.fr|winget||thunderbird
+Multimédia et images|VLC media player|VideoLAN.VLC|winget|ET|vlc
+Multimédia et images|K-Lite Codec Pack (Basic)|CodecGuide.K-LiteCodecPack.Basic|winget||klite
+Multimédia et images|Audacity|Audacity.Audacity|winget||audacity
+Multimédia et images|OBS Studio|OBSProject.OBSStudio|winget||obs
+Multimédia et images|HandBrake|HandBrake.HandBrake|winget||handbrake
+Multimédia et images|GIMP|GIMP.GIMP.3|winget||gimp
+Multimédia et images|Inkscape|Inkscape.Inkscape|winget||inkscape
+Multimédia et images|Paint.NET|dotPDN.PaintDotNet|winget||paintnet
+Multimédia et images|IrfanView|IrfanSkiljan.IrfanView|winget||irfanview
+Multimédia et images|ImageGlass|DuongDieuPhap.ImageGlass|winget||imageglass
+Multimédia et images|ShareX|ShareX.ShareX|winget|T|sharex
+Multimédia et images|Greenshot|Greenshot.Greenshot|winget||greenshot
+Multimédia et images|Spotify|Spotify.Spotify|winget||spotify
+Communication|WhatsApp|9NKSQGP7F2NH|msstore||whatsapp
+Communication|Telegram Desktop|Telegram.TelegramDesktop|winget||telegram
+Communication|Zoom|Zoom.Zoom|winget||zoom
+Communication|Microsoft Teams|Microsoft.Teams|winget||teams
+Communication|Discord|Discord.Discord|winget||discord
+Stockage en ligne|Google Drive|Google.GoogleDrive|winget||googledrive
+Stockage en ligne|Dropbox|Dropbox.Dropbox|winget||dropbox
+Stockage en ligne|OneDrive|Microsoft.OneDrive|winget||onedrive
+Outils utiles|7-Zip|7zip.7zip|winget|ET|7-zip
+Outils utiles|Notepad++|Notepad++.Notepad++|winget|T|notepad-plus-plus
+Outils utiles|Everything|voidtools.Everything|winget|T|everything
+Outils utiles|PowerToys|Microsoft.PowerToys|winget||powertoys
+Outils utiles|WinDirStat|WinDirStat.WinDirStat|winget|T|windirstat
+Outils utiles|BleachBit|BleachBit.BleachBit|winget||bleachbit
+Outils utiles|Bulk Crap Uninstaller|Klocman.BulkCrapUninstaller|winget|T|bcuninstaller
+Outils utiles|Revo Uninstaller|RevoUninstaller.RevoUninstaller|winget||revo
+Outils utiles|Windows Terminal|Microsoft.WindowsTerminal|winget||terminal
+Outils utiles|PowerShell 7|Microsoft.PowerShell|winget||pwsh
+Sécurité|Malwarebytes|Malwarebytes.Malwarebytes|winget|T|malwarebytes
+Sécurité|Bitwarden|Bitwarden.Bitwarden|winget||bitwarden
+Sécurité|KeePassXC|KeePassXCTeam.KeePassXC|winget||keepassxc
+Sécurité|VeraCrypt|IDRIX.VeraCrypt|winget||veracrypt
+Sécurité|Sysinternals Suite|Microsoft.Sysinternals.Suite|winget|T|sysinternals
+Pilotes|Intel Driver & Support Assistant|Intel.IntelDriverAndSupportAssistant|winget||intel-dsa
+Pilotes|NVIDIA App|XP8CLZL93F5Z4P|msstore||nvidia-app
+Diagnostic du matériel|CPU-Z|CPUID.CPU-Z|winget|T|cpu-z
+Diagnostic du matériel|HWMonitor|CPUID.HWMonitor|winget|T|hwmonitor
+Diagnostic du matériel|HWiNFO|REALiX.HWiNFO|winget|T|hwinfo
+Diagnostic du matériel|GPU-Z|TechPowerUp.GPU-Z|winget||gpu-z
+Diagnostic du matériel|CrystalDiskInfo|CrystalDewWorld.CrystalDiskInfo|winget|T|crystaldiskinfo
+Diagnostic du matériel|CrystalDiskMark|CrystalDewWorld.CrystalDiskMark|winget|T|crystaldiskmark
+Clés USB et images|Rufus|Rufus.Rufus|winget|T|rufus
+Clés USB et images|Ventoy|Ventoy.Ventoy|winget|T|ventoy
+Clés USB et images|balenaEtcher|Balena.Etcher|winget||etcher
+Machines virtuelles|VirtualBox|Oracle.VirtualBox|winget|T|virtualbox
+Prise en main à distance|AnyDesk|AnyDesk.AnyDesk|winget|T|anydesk
+Prise en main à distance|TeamViewer|TeamViewer.TeamViewer|winget||teamviewer
+Réseau|Wireshark|WiresharkFoundation.Wireshark|winget||wireshark
+Réseau|Advanced IP Scanner|Famatech.AdvancedIPScanner|winget|T|advanced-ip-scanner
+Réseau|PuTTY|PuTTY.PuTTY|winget|T|putty
+Réseau|WinSCP|WinSCP.WinSCP|winget||winscp
+Développement|Visual Studio Code|Microsoft.VisualStudioCode|winget||vscode
+Développement|Python 3.13|Python.Python.3.13|winget||python
+Développement|Git|Git.Git|winget||git
+Jeux|Steam|Valve.Steam|winget||steam
+'@
